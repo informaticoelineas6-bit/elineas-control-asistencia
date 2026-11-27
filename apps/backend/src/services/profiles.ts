@@ -8,6 +8,7 @@ import {
 	profiles,
 	userDepartmentResponsibilities,
 } from "#/db/schema";
+import { isDirectoryAuthoritative } from "#/lib/directory-authority.ts";
 import type { IdentityUser } from "#/lib/identity";
 import { audit, type Database } from "#/services/audit.ts";
 import { getConfig } from "#/services/config.ts";
@@ -242,6 +243,12 @@ export async function enforceGlobalManagerDepartment(
 	roles: readonly AppRole[],
 ): Promise<ProfileRow> {
 	if (!roles.includes("global_manager")) return profile;
+
+	// Con el directorio central mandando, el departamento de cada persona sale de su
+	// ficha en el IS: forzarlo aquí chocaría con la sincronización, que lo devolvería
+	// a su sitio en cada ciclo. `global_manager_department_id` sigue sirviendo para
+	// saber a quién avisar (`globalManagerRecipients`).
+	if (isDirectoryAuthoritative()) return profile;
 
 	const { global_manager_department_id: target } = await getConfig();
 	if (!target || profile.departmentId === target) return profile;

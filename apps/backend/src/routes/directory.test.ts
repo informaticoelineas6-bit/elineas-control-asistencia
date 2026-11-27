@@ -359,6 +359,42 @@ describe("el IS manda (DIRECTORY_AUTHORITATIVE)", () => {
 		});
 	});
 
+	test("encendido: no se fuerza el departamento de los gestores globales (RN-03.6)", async () => {
+		const { appConfig } = await import("#/db/schema");
+		const { invalidateConfigCache, setConfig } = await import(
+			"#/services/config.ts"
+		);
+		const KEY = "global_manager_department_id";
+		const [saved] = await db
+			.select()
+			.from(appConfig)
+			.where(eq(appConfig.key, KEY));
+		try {
+			const [before] = await db
+				.select()
+				.from(profiles)
+				.where(eq(profiles.identityUserId, manager.identityUserId));
+			if (!before) throw new Error("fixture");
+			await setConfig({ [KEY]: parentId }, { profileId: before.id });
+			await withAuthority(async () => {
+				// Con el interruptor apagado, los ingresos previos pudieron forzarlo (RN-03.6).
+				expect((await request("/api/me/permissions", manager)).status).toBe(
+					200,
+				);
+				const [after] = await db
+					.select()
+					.from(profiles)
+					.where(eq(profiles.identityUserId, manager.identityUserId));
+				expect(after?.departmentId).toBe(before.departmentId);
+				expect(after?.departmentId).not.toBe(parentId);
+			});
+		} finally {
+			await db.delete(appConfig).where(eq(appConfig.key, KEY));
+			if (saved) await db.insert(appConfig).values(saved);
+			invalidateConfigCache();
+		}
+	});
+
 	test("el estado informa del modo", async () => {
 		await withAuthority(async () => {
 			const status = (await (
