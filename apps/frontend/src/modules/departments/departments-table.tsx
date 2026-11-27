@@ -54,10 +54,13 @@ export function DepartmentsTable({
 	departments,
 	onAction,
 	busyId,
+	catalogLocked = false,
 }: {
 	departments: DepartmentSummary[];
 	onAction: (action: DepartmentAction, department: DepartmentSummary) => void;
 	busyId: string | null;
+	/** El IS manda: sin renombrar ni eliminar aquí. */
+	catalogLocked?: boolean;
 }) {
 	return (
 		<div className="rounded-xl border">
@@ -136,12 +139,14 @@ export function DepartmentsTable({
 											<Users />
 											Ver miembros
 										</DropdownMenuItem>
-										<DropdownMenuItem
-											onSelect={() => onAction("rename", department)}
-										>
-											<Pencil />
-											Renombrar
-										</DropdownMenuItem>
+										{!catalogLocked && (
+											<DropdownMenuItem
+												onSelect={() => onAction("rename", department)}
+											>
+												<Pencil />
+												Renombrar
+											</DropdownMenuItem>
+										)}
 										<DropdownMenuItem
 											onSelect={() => onAction("rest-groups", department)}
 										>
@@ -191,15 +196,19 @@ export function DepartmentsTable({
 											</DropdownMenuItem>
 										)}
 
-										<DropdownMenuSeparator />
+										{!catalogLocked && (
+											<>
+												<DropdownMenuSeparator />
 
-										<DropdownMenuItem
-											variant="destructive"
-											onSelect={() => onAction("delete", department)}
-										>
-											<Trash2 />
-											Eliminar
-										</DropdownMenuItem>
+												<DropdownMenuItem
+													variant="destructive"
+													onSelect={() => onAction("delete", department)}
+												>
+													<Trash2 />
+													Eliminar
+												</DropdownMenuItem>
+											</>
+										)}
 									</DropdownMenuContent>
 								</DropdownMenu>
 							</TableCell>

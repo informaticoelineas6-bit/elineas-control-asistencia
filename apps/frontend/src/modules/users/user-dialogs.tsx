@@ -64,7 +64,13 @@ export function EditUserDialog({
 	user,
 	departments,
 	onClose,
-}: DialogProps & { user: UserProfile; departments: DepartmentSummary[] }) {
+	locked = false,
+}: DialogProps & {
+	user: UserProfile;
+	departments: DepartmentSummary[];
+	/** El IS manda: departamento y teléfono se ven pero no se editan aquí. */
+	locked?: boolean;
+}) {
 	const [departmentId, setDepartmentId] = useState(
 		user.departmentId ?? NO_DEPARTMENT,
 	);
@@ -103,7 +109,11 @@ export function EditUserDialog({
 
 					<div className="space-y-2">
 						<Label htmlFor="user-department">Departamento</Label>
-						<Select value={departmentId} onValueChange={setDepartmentId}>
+						<Select
+							value={departmentId}
+							onValueChange={setDepartmentId}
+							disabled={locked}
+						>
 							<SelectTrigger id="user-department" className="w-full">
 								<SelectValue placeholder="Sin asignar" />
 							</SelectTrigger>
@@ -117,10 +127,16 @@ export function EditUserDialog({
 								))}
 							</SelectContent>
 						</Select>
-						{departmentId === NO_DEPARTMENT && (
+						{locked ? (
 							<p className="text-xs text-muted-foreground">
-								Sin departamento no puede registrar asistencia.
+								El departamento viene del sistema central: cámbialo allí.
 							</p>
+						) : (
+							departmentId === NO_DEPARTMENT && (
+								<p className="text-xs text-muted-foreground">
+									Sin departamento no puede registrar asistencia.
+								</p>
+							)
 						)}
 					</div>
 
@@ -131,7 +147,13 @@ export function EditUserDialog({
 							value={phone}
 							onChange={setPhone}
 							placeholder="+53 5 1234567"
+							disabled={locked}
 						/>
+						{locked && (
+							<p className="text-xs text-muted-foreground">
+								El teléfono viene de la ficha del sistema central.
+							</p>
+						)}
 					</div>
 
 					<div className="space-y-2">

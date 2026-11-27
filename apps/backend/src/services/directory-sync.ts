@@ -10,6 +10,7 @@ import {
 } from "#/db/schema";
 import { config } from "#/lib/config";
 import { type DirectorySource, IdentityDirectory } from "#/lib/directory.ts";
+import { isDirectoryAuthoritative } from "#/lib/directory-authority.ts";
 import { audit, type Database } from "#/services/audit.ts";
 import {
 	buildClosure,
@@ -424,6 +425,7 @@ export async function getDirectoryStatus(): Promise<DirectoryStatus> {
 
 	return {
 		configured,
+		authoritative: isDirectoryAuthoritative(),
 		intervalMs: config.directory.syncIntervalMs,
 		staleAfterMs: config.directory.staleAfterMs,
 		lastRun: lastRun

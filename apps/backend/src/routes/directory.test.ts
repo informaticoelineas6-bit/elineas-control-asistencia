@@ -242,3 +242,129 @@ describe("ámbito por jerarquía", () => {
 		).toBe(403);
 	});
 });
+
+describe("el IS manda (DIRECTORY_AUTHORITATIVE)", () => {
+	const send = (path: string, method: string, body?: unknown, as = manager) =>
+		app.request(path, {
+			method,
+			headers: { Cookie: as.cookie, "Content-Type": "application/json" },
+			body: body === undefined ? undefined : JSON.stringify(body),
+		});
+
+	const withAuthority = async (work: () => Promise<void>) => {
+		process.env.DIRECTORY_AUTHORITATIVE = "true";
+		try {
+			await work();
+		} finally {
+			delete process.env.DIRECTORY_AUTHORITATIVE;
+		}
+	};
+
+	test("apagado (por defecto) se puede crear y renombrar como siempre", async () => {
+		const created = await send("/api/departments", "POST", {
+			name: `${TAG} Local`,
+		});
+		expect(created.status).toBe(201);
+		const { id } = (await created.json()) as { id: string };
+		expect(
+			(
+				await send(`/api/departments/${id}`, "PATCH", {
+					name: `${TAG} Local 2`,
+				})
+			).status,
+		).toBe(200);
+		expect((await send(`/api/departments/${id}`, "DELETE")).status).toBe(200);
+	});
+
+	test("encendido: crear, renombrar y borrar departamentos → 409 con dónde hacerlo", async () => {
+		await withAuthority(async () => {
+			const create = await send("/api/departments", "POST", {
+				name: `${TAG} Nuevo`,
+			});
+			expect(create.status).toBe(409);
+			expect(((await create.json()) as { error: string }).error).toContain(
+				"sistema central",
+			);
+
+			expect(
+				(
+					await send(`/api/departments/${childId}`, "PATCH", {
+						name: `${TAG} Otro`,
+					})
+				).status,
+			).toBe(409);
+			expect((await send(`/api/departments/${childId}`, "DELETE")).status).toBe(
+				409,
+			);
+		});
+	});
+
+	test("encendido: lo que es de este sistema sigue funcionando", async () => {
+		await withAuthority(async () => {
+			// Grupos de descanso y pausa no vienen del IS.
+			expect(
+				(
+					await send(`/api/departments/${childId}`, "PATCH", {
+						restGroupsEnabled: true,
+					})
+				).status,
+			).toBe(200);
+			expect(
+				(
+					await send(`/api/departments/${childId}/pause`, "POST", {
+						reason: "prueba",
+					})
+				).status,
+			).toBe(200);
+			expect(
+				(await send(`/api/departments/${childId}/resume`, "POST")).status,
+			).toBe(200);
+		});
+	});
+
+	test("encendido: asignar departamento o teléfono a una persona → 409", async () => {
+		const [row] = await db
+			.select()
+			.from(profiles)
+			.where(eq(profiles.identityUserId, employee.identityUserId));
+		if (!row) throw new Error("fixture");
+
+		await withAuthority(async () => {
+			expect(
+				(await send(`/api/users/${row.id}`, "PATCH", { departmentId: childId }))
+					.status,
+			).toBe(409);
+			expect(
+				(
+					await send(`/api/users/${row.id}`, "PATCH", {
+						phone: "+5352345678",
+					})
+				).status,
+			).toBe(409);
+			// Su propio teléfono tampoco.
+			expect(
+				(await send("/api/me", "PATCH", { phone: "+5352345678" }, employee))
+					.status,
+			).toBe(409);
+			// Ni el ámbito adicional.
+			expect(
+				(
+					await send(
+						`/api/users/${row.id}/department-responsibilities`,
+						"PUT",
+						{ departmentIds: [childId] },
+					)
+				).status,
+			).toBe(409);
+		});
+	});
+
+	test("el estado informa del modo", async () => {
+		await withAuthority(async () => {
+			const status = (await (
+				await request("/api/directory/status", manager)
+			).json()) as { authoritative: boolean };
+			expect(status.authoritative).toBe(true);
+		});
+	});
+});

@@ -15,6 +15,7 @@ import {
 	restGroups,
 	userDepartmentResponsibilities,
 } from "#/db/schema";
+import { assertLocallyEditable } from "#/lib/directory-authority.ts";
 import { type Actor, audit, type Database } from "#/services/audit.ts";
 import { configKeysReferencing, getConfig } from "#/services/config.ts";
 import { notify } from "#/services/notifications.ts";
@@ -196,6 +197,7 @@ export async function createDepartment(
 	input: CreateDepartmentInput,
 	actor: Actor,
 ): Promise<Department> {
+	assertLocallyEditable("El alta de departamentos");
 	await assertNameAvailable(input.name);
 
 	try {
@@ -244,6 +246,7 @@ export async function updateDepartment(
 		patch.restGroupsEnabled !== undefined &&
 		patch.restGroupsEnabled !== before.restGroupsEnabled;
 
+	if (renaming) assertLocallyEditable("El nombre de un departamento");
 	if (renaming && patch.name) await assertNameAvailable(patch.name, id);
 
 	if (!renaming && !togglingRestGroups) return toDepartment(before);
@@ -449,6 +452,7 @@ export async function deleteDepartment(
 	id: string,
 	actor: Actor,
 ): Promise<void> {
+	assertLocallyEditable("El borrado de departamentos");
 	const before = await requireDepartment(id);
 
 	const [{ count: memberCount } = { count: 0 }] = await db

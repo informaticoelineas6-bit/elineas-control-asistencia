@@ -283,6 +283,7 @@ en la pantalla se ve perfectamente.
 |---|---|---|---|
 | 21 | [Migración desde el legacy](./21-migracion-desde-legacy.md) | ⚠️ **la herramienta, sí; el corte, no** | Qué datos se traen, qué se deja atrás, estrategia de corte |
 | 22 | [Calidad, pruebas y deuda técnica](./22-calidad-y-deuda-tecnica.md) | ✅ **en el monorepo** | CI, cobertura mínima obligatoria, principios de arquitectura |
+| 23 | [Sincronización con el directorio central](./23-sincronizacion-directorio-central.md) | ✅ **backend y pantallas** | Personas y departamentos desde el Identity Server, jerarquía y ámbito de jefes |
 
 ## Orden de construcción sugerido
 

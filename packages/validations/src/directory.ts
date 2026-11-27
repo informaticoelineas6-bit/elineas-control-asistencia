@@ -20,6 +20,8 @@ export const directoryRunSchema = z.object({
 
 export const directoryStatusSchema = z.object({
 	configured: z.boolean(),
+	/** El directorio central manda: las operaciones locales equivalentes se rechazan. */
+	authoritative: z.boolean(),
 	intervalMs: z.number().int(),
 	staleAfterMs: z.number().int(),
 	/** La última corrida, buena o mala. */
