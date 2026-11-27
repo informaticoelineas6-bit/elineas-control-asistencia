@@ -69,5 +69,7 @@ COPY --from=prod-deps /app/apps/frontend/node_modules ./apps/frontend/node_modul
 COPY --from=build /app/apps/frontend/.output ./apps/frontend/.output
 COPY --from=build /app/apps/frontend/package.json ./apps/frontend/package.json
 WORKDIR /app/apps/frontend
+# Sin privilegios: la imagen de Bun ya trae el usuario `bun` (uid 1000).
+USER bun
 EXPOSE 3004
 CMD ["bun", ".output/server/index.mjs"]

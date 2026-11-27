@@ -64,7 +64,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-elineas}:${POSTGRES_PASSWORD:-elineas}@elineas-control-asistencia-postgres:5432/${POSTGRES_DB:-elineas_control_asistencia}
       # Mismo motivo en sentido inverso: por el `container_name` del IS, no
       # por su nombre de servicio corto (que en su propio compose es `api`).
-      AUTH_API_URL: http://elineas-auth-api:8081
+      AUTH_API_URL: http://elineas-auth-backend:8081
       # Spec 16 RN-16.5: los artefactos del reporte mensual viven en
       # almacenamiento **privado**, nunca servido como estático. Es un volumen,
       # no un bind mount, para que no se mezclen con el código fuente montado

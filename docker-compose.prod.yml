@@ -15,6 +15,18 @@ services:
     image: elineas-control-asistencia-backend:1.0.0
     container_name: elineas-control-asistencia-backend
     restart: unless-stopped
+    # Endurecimiento: sin root/capabilities/escalada, FS de solo lectura y
+    # límites de recursos (ajustar mem_limit si el servicio sufre OOM).
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 768m
+    cpus: 1
     env_file:
       - apps/backend/.env.production
     environment:
@@ -66,6 +78,18 @@ services:
     image: elineas-control-asistencia-frontend:0.0.7
     container_name: elineas-control-asistencia-frontend
     restart: unless-stopped
+    # Endurecimiento: sin root/capabilities/escalada, FS de solo lectura y
+    # límites de recursos (ajustar mem_limit si el servicio sufre OOM).
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 512m
+    cpus: 1
     environment:
       NODE_ENV: production
     ports:

@@ -58,6 +58,12 @@ COPY package.json bun.lock tsconfig.base.json ./
 COPY packages/validations ./packages/validations
 COPY packages/contracts ./packages/contracts
 COPY apps/backend ./apps/backend
+# Artefactos del reporte mensual (REPORTS_DIR en docker-compose.prod.yml). Se crea
+# con dueño `bun` para que un volumen NUEVO herede el permiso; uno ya existente
+# conserva su dueño de root y hay que hacerle `chown 1000:1000` una vez.
+RUN mkdir -p /app/data/reports && chown -R bun:bun /app/data
 WORKDIR /app/apps/backend
+# Sin privilegios: la imagen de Bun ya trae el usuario `bun` (uid 1000).
+USER bun
 EXPOSE 3001
 CMD ["bun", "run", "start"]
