@@ -383,6 +383,7 @@ export async function deactivateUser(
 				deactivatedAt,
 				deactivatedBy: actor.profileId,
 				deactivationReason: input.reason,
+				deactivationSource: "manual",
 				updatedAt: deactivatedAt,
 			})
 			.where(eq(profiles.id, id));
@@ -420,6 +421,7 @@ export async function reactivateUser(
 				deactivatedAt: null,
 				deactivatedBy: null,
 				deactivationReason: null,
+				deactivationSource: null,
 				updatedAt: new Date(),
 			})
 			.where(eq(profiles.id, id));

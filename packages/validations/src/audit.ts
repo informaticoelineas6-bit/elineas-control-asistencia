@@ -32,6 +32,7 @@ export const auditActionSchema = z.enum([
 	"compensation.updated",
 	// Ámbito departamental (spec 03 §3, RN-03.8)
 	"profile.responsibilities_changed",
+	"directory.sync_completed",
 	// Horarios y calendario laboral (spec 07)
 	"schedule.created",
 	"schedule.updated",
@@ -117,6 +118,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
 	"compensation.updated": "Sueldo modificado",
 	// Ámbito departamental (spec 03)
 	"profile.responsibilities_changed": "Ámbito departamental",
+	"directory.sync_completed": "Sincronización con el directorio central",
 	// Horarios y calendario (spec 07)
 	"schedule.created": "Horario creado",
 	"schedule.updated": "Horario modificado",
@@ -188,6 +190,7 @@ export const AUDIT_DOMAIN_LABELS: Record<string, string> = {
 	report_run: "Reportes",
 	attendance_facts: "Hechos diarios",
 	maintenance: "Mantenimiento",
+	directory: "Directorio central",
 	attendance: "Asistencia",
 };
 

@@ -1,5 +1,6 @@
 import { relations, sql } from "drizzle-orm";
 import {
+	type AnyPgColumn,
 	boolean,
 	date,
 	doublePrecision,
@@ -40,6 +41,23 @@ export const departments = pgTable(
 		id: uuid().primaryKey().defaultRandom(),
 		name: text().notNull().unique(),
 		restGroupsEnabled: boolean("rest_groups_enabled").notNull().default(false),
+		/**
+		 * Vínculo con el departamento del sistema central (Identity Server). Nulo =
+		 * departamento sólo local, anterior a la sincronización del directorio. El
+		 * `id` local se conserva para no tocar las claves ajenas de ~15 tablas.
+		 */
+		identityDepartmentId: text("identity_department_id").unique(),
+		/** Padre en el árbol del IS, ya resuelto a id local. */
+		parentId: uuid("parent_id").references((): AnyPgColumn => departments.id, {
+			onDelete: "set null",
+		}),
+		/** Última vez que la sincronización confirmó este departamento. */
+		syncedAt: timestamp("synced_at", { withTimezone: true }),
+		/**
+		 * El departamento ya no existe (o está inactivo) en el IS. **No se borra**:
+		 * tiene horarios, marcajes e historial colgando.
+		 */
+		sourceDeletedAt: timestamp("source_deleted_at", { withTimezone: true }),
 		isPaused: boolean("is_paused").notNull().default(false),
 		pauseReason: text("pause_reason"),
 		pausedAt: timestamp("paused_at", { withTimezone: true }),
@@ -97,6 +115,16 @@ export const profiles = pgTable("profiles", {
 		withTimezone: true,
 	}),
 	lastConnectionAt: timestamp("last_connection_at", { withTimezone: true }),
+	/** Estado laboral en el IS (`active`, `external`, `terminated`). */
+	employmentStatus: text("employment_status"),
+	/**
+	 * Quién desactivó: `sync` (baja en el IS) o `manual`. Sólo las bajas de
+	 * sincronización se revierten solas; una decisión manual nunca.
+	 */
+	deactivationSource: text("deactivation_source"),
+	syncedAt: timestamp("synced_at", { withTimezone: true }),
+	/** Por qué el perfil no puede operar según el IS (p. ej. `principal_ambiguo`). */
+	syncIssue: text("sync_issue"),
 	/**
 	 * Spec 08 §7, decisión 2 de su §9: la sede contra la que se valida el marcaje de
 	 * esta persona (RN-08.5).
@@ -1270,5 +1298,71 @@ export const reportRuns = pgTable(
 			.where(sql`status in ('queued', 'running')`),
 		index("report_runs_status_idx").on(table.status, table.createdAt.desc()),
 		index("report_runs_created_idx").on(table.createdAt.desc()),
+	],
+);
+
+/**
+ * Cierre de la jerarquía de departamentos del IS (ancestro → descendiente, con
+ * profundidad). Se recalcula entera en cada sincronización: así el ámbito de un
+ * jefe ("su departamento y todos los de debajo") es una consulta plana y no una
+ * recursiva en cada petición. Incluye la fila `(d, d, 0)`.
+ */
+export const departmentClosure = pgTable(
+	"department_closure",
+	{
+		ancestorId: uuid("ancestor_id")
+			.notNull()
+			.references(() => departments.id, { onDelete: "cascade" }),
+		descendantId: uuid("descendant_id")
+			.notNull()
+			.references(() => departments.id, { onDelete: "cascade" }),
+		depth: integer().notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.ancestorId, table.descendantId] }),
+		index("department_closure_descendant_idx").on(table.descendantId),
+	],
+);
+
+/**
+ * Pertenencia de una persona a departamentos según el IS (copia de sólo
+ * lectura): `employee_department` del sistema central. `is_head` marca al jefe de
+ * ese departamento y `slot` su ranura (`primary`, `secondary` o nula).
+ */
+export const profileDepartments = pgTable(
+	"profile_departments",
+	{
+		profileId: uuid("profile_id")
+			.notNull()
+			.references(() => profiles.id, { onDelete: "cascade" }),
+		departmentId: uuid("department_id")
+			.notNull()
+			.references(() => departments.id, { onDelete: "cascade" }),
+		isHead: boolean("is_head").notNull().default(false),
+		slot: text(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.profileId, table.departmentId] }),
+		index("profile_departments_department_idx").on(table.departmentId),
+	],
+);
+
+/** Registro de cada corrida de la sincronización con el directorio central. */
+export const directorySyncRuns = pgTable(
+	"directory_sync_runs",
+	{
+		id: uuid().primaryKey().defaultRandom(),
+		/** `dry_run` (no escribe) o `commit`. */
+		mode: text().notNull(),
+		status: text().notNull().default("running"),
+		summary: jsonb(),
+		errorMessage: text("error_message"),
+		startedAt: timestamp("started_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+		finishedAt: timestamp("finished_at", { withTimezone: true }),
+	},
+	(table) => [
+		index("directory_sync_runs_started_idx").on(table.startedAt.desc()),
 	],
 );

@@ -63,4 +63,26 @@ export const config = {
 	reportRunTimeoutMs: Number(
 		process.env.REPORT_RUN_TIMEOUT_MS ?? 15 * 60 * 1000,
 	),
+	/**
+	 * Directorio central (Identity Server): de dónde salen personas y departamentos.
+	 *
+	 * Es una **cuenta de servicio** del IS con un rol de sólo lectura
+	 * (`employees:read`, `departments:read`). Entra con la clave de servicio del
+	 * sistema, que sustituye al captcha en `sign-in`. Si faltan las credenciales la
+	 * sincronización simplemente no está disponible: no impide arrancar.
+	 */
+	directory: {
+		serviceEmail: process.env.IS_SERVICE_EMAIL,
+		servicePassword: process.env.IS_SERVICE_PASSWORD,
+		serviceKey: process.env.IS_SERVICE_KEY,
+		/** Sistema del IS contra el que se valida la clave de servicio. */
+		serviceSystemSlug: process.env.IS_SERVICE_SYSTEM_SLUG ?? "auth",
+		syncIntervalMs: Number(
+			process.env.DIRECTORY_SYNC_INTERVAL_MS ?? 5 * 60 * 1000,
+		),
+		/** Pasado este tiempo sin una sincronización buena, la copia se considera vieja. */
+		staleAfterMs: Number(
+			process.env.DIRECTORY_STALE_AFTER_MS ?? 60 * 60 * 1000,
+		),
+	},
 } as const;

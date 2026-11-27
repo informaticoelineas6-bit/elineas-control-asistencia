@@ -1,8 +1,10 @@
 import type { AppRole, SessionProfile } from "@elineas/validations";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "#/db";
 import {
+	departmentClosure,
 	departments,
+	profileDepartments,
 	profiles,
 	userDepartmentResponsibilities,
 } from "#/db/schema";
@@ -103,8 +105,15 @@ export async function globalManagerRecipients(tx: Database): Promise<string[]> {
 }
 
 /**
- * Ámbito de un `department_head` (RN-03.2): su propio departamento **más** los
- * adicionales de `user_department_responsibilities`.
+ * Ámbito de un `department_head` (RN-03.2): su propio departamento, los
+ * **adicionales** de `user_department_responsibilities`, y los departamentos de
+ * los que es jefe en el sistema central **con todos los que cuelgan de ellos**.
+ *
+ * Lo último sale de la copia del directorio (`profile_departments.is_head`) y del
+ * cierre de la jerarquía, que se recalcula en cada sincronización: así "el
+ * departamento y todos los de debajo" es una consulta plana y no una recursiva en
+ * cada petición. Antes de la primera sincronización esas tablas están vacías y el
+ * ámbito es el de siempre.
  *
  * Se calcula en un solo sitio a propósito: en el legacy la comprobación de
  * ámbito estaba repetida por endpoint y con los argumentos invertidos en varias
@@ -113,13 +122,34 @@ export async function globalManagerRecipients(tx: Database): Promise<string[]> {
 export async function getManagedDepartmentIds(
 	profile: ProfileRow,
 ): Promise<string[]> {
-	const extra = await db
-		.select({ departmentId: userDepartmentResponsibilities.departmentId })
-		.from(userDepartmentResponsibilities)
-		.where(eq(userDepartmentResponsibilities.userId, profile.id));
+	const [extra, headOf] = await Promise.all([
+		db
+			.select({ departmentId: userDepartmentResponsibilities.departmentId })
+			.from(userDepartmentResponsibilities)
+			.where(eq(userDepartmentResponsibilities.userId, profile.id)),
+		db
+			.select({ departmentId: profileDepartments.departmentId })
+			.from(profileDepartments)
+			.where(
+				and(
+					eq(profileDepartments.profileId, profile.id),
+					eq(profileDepartments.isHead, true),
+				),
+			),
+	]);
 
 	const ids = new Set(extra.map((row) => row.departmentId));
 	if (profile.departmentId) ids.add(profile.departmentId);
+
+	const headIds = headOf.map((row) => row.departmentId);
+	for (const id of headIds) ids.add(id);
+	if (headIds.length > 0) {
+		const below = await db
+			.select({ departmentId: departmentClosure.descendantId })
+			.from(departmentClosure)
+			.where(inArray(departmentClosure.ancestorId, headIds));
+		for (const row of below) ids.add(row.departmentId);
+	}
 	return [...ids];
 }
 
