@@ -108,7 +108,9 @@ export function AttendanceHistory() {
 						onMonthChange={setMonth}
 						marks={marks}
 						label="Mi asistencia"
-						className="min-w-0"
+						// En escritorio ancho el calendario tiene un ancho propio: sin él
+						// ocupa toda la fila y empuja el detalle del mes fuera de la pantalla.
+						className="min-w-0 xl:w-[34rem] xl:shrink-0"
 						legend={[
 							{ tone: "positive", label: "Presente" },
 							{ tone: "warning", label: "Tarde" },
@@ -135,10 +137,19 @@ export function AttendanceHistory() {
 										<TableRow>
 											<TableHead className="pl-4">Día</TableHead>
 											<TableHead>Estado</TableHead>
-											<TableHead>Entrada</TableHead>
-											<TableHead>Salida</TableHead>
-											<TableHead className="pr-4 text-right">
+											{/* En pantallas estrechas las tres columnas de horas se
+											    funden en una sola, para que el mes no ensanche la página. */}
+											<TableHead className="hidden lg:table-cell">
+												Entrada
+											</TableHead>
+											<TableHead className="hidden lg:table-cell">
+												Salida
+											</TableHead>
+											<TableHead className="hidden pr-4 text-right lg:table-cell">
 												Trabajado
+											</TableHead>
+											<TableHead className="pr-4 text-right lg:hidden">
+												Horas
 											</TableHead>
 										</TableRow>
 									</TableHeader>
@@ -191,21 +202,28 @@ export function AttendanceHistory() {
 														)}
 													</div>
 												</TableCell>
-												<TableCell className="tabular-nums">
+												<TableCell className="hidden tabular-nums lg:table-cell">
 													<span className="flex items-center gap-1.5">
 														<LogIn className="size-3.5 text-muted-foreground" />
 														{time(day.firstIn)}
 													</span>
 												</TableCell>
-												<TableCell className="tabular-nums">
+												<TableCell className="hidden tabular-nums lg:table-cell">
 													<span className="flex items-center gap-1.5">
 														<LogOut className="size-3.5 text-muted-foreground" />
 														{time(day.lastOut)}
 													</span>
 												</TableCell>
-												<TableCell className="pr-4 text-right tabular-nums">
+												<TableCell className="hidden pr-4 text-right tabular-nums lg:table-cell">
 													<span className="flex items-center justify-end gap-1.5">
 														<Clock className="size-3.5 text-muted-foreground" />
+														{formatWorked(day.workedMinutes)}
+													</span>
+												</TableCell>
+												<TableCell className="pr-4 text-right tabular-nums lg:hidden">
+													<span className="block">{time(day.firstIn)}</span>
+													<span className="block">{time(day.lastOut)}</span>
+													<span className="block text-xs text-muted-foreground">
 														{formatWorked(day.workedMinutes)}
 													</span>
 												</TableCell>

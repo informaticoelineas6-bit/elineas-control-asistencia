@@ -66,7 +66,7 @@ function AuthedLayout() {
 				 * que la barra inferior no se va nunca y *Marcar* está siempre a un
 				 * toque (RN-05.6).
 				 */}
-				<main className="min-h-0 flex-1 p-4">
+				<main className="min-h-0 min-w-0 flex-1 p-4">
 					<Outlet />
 				</main>
 
@@ -94,7 +94,7 @@ function AuthedLayout() {
 				 */}
 				<MaintenanceBanner />
 
-				<div className="flex-1 p-6">
+				<div className="min-w-0 flex-1 p-6">
 					<Outlet />
 				</div>
 

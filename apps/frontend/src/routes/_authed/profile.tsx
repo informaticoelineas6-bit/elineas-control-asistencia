@@ -1,12 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { CircleAlert, Info, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { CircleAlert, Info } from "lucide-react";
 import { SignOutButton } from "#/components/app-sidebar.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
-import { Button } from "#/components/ui/button.tsx";
-import { Label } from "#/components/ui/label.tsx";
-import { PhoneInput } from "#/components/ui/phone-input.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
 import { ROLE_LABELS } from "#/modules/auth/navigation.ts";
 import { sessionQueryOptions } from "#/modules/auth/session.ts";
@@ -14,10 +10,7 @@ import { InlineError } from "#/modules/errors/inline-error.tsx";
 import { MyLocationCard } from "#/modules/locations/my-location-card.tsx";
 import { MyRestCard } from "#/modules/rest/my-rest-card.tsx";
 import { MyScheduleCard } from "#/modules/schedules/my-schedule-card.tsx";
-import {
-	ownProfileQueryOptions,
-	useUpdateOwnProfile,
-} from "#/modules/users/api.ts";
+import { ownProfileQueryOptions } from "#/modules/users/api.ts";
 import { MyVacationsCard } from "#/modules/vacations/my-vacations-card.tsx";
 
 export const Route = createFileRoute("/_authed/profile")({
@@ -31,27 +24,15 @@ export const Route = createFileRoute("/_authed/profile")({
  * backend no acepta un id, así que no hay forma de pedir el de otro (RN-14.1 tiene
  * el mismo criterio para las notificaciones).
  *
- * Lo único editable es el teléfono. Nombre y correo son de la identidad y los
- * gobierna el Identity Server (RN-00.45); el sueldo no se muestra porque la matriz
+
+ * Es **sólo informativo**: nombre, correo, teléfono y departamento salen del sistema
+ * central (Identity Server, spec 23), así que no hay nada que guardar aquí. El sueldo no se muestra porque la matriz
  * de la spec 02 §2 no se lo concede a `employee` ni a `department_head`, y no se
  * hace una excepción por ser el suyo.
  */
 function OwnProfilePage() {
 	const profile = useQuery(ownProfileQueryOptions());
 	const session = useQuery(sessionQueryOptions());
-	const update = useUpdateOwnProfile();
-	const [phone, setPhone] = useState<string | null>(null);
-
-	const value = phone ?? profile.data?.phone ?? "";
-	const dirty = phone !== null && phone !== (profile.data?.phone ?? "");
-
-	const onSubmit = (event: React.FormEvent) => {
-		event.preventDefault();
-		update.mutate(
-			{ phone: value.trim() || null },
-			{ onSuccess: () => setPhone(null) },
-		);
-	};
 
 	if (profile.isPending) {
 		return (
@@ -182,33 +163,26 @@ function OwnProfilePage() {
 					<MyLocationCard />
 				</div>
 
-				<form onSubmit={onSubmit} className="space-y-4 rounded-xl border p-4">
+				<section className="space-y-3 rounded-xl border p-4">
 					<h2 className="text-sm font-medium text-muted-foreground">
 						Contacto
 					</h2>
-
-					<div className="space-y-2">
-						<Label htmlFor="own-phone">Teléfono</Label>
-						<PhoneInput
-							id="own-phone"
-							value={value}
-							onChange={setPhone}
-							placeholder="+53 5 1234567"
-						/>
-					</div>
-
-					<InlineError error={update.error} />
-
-					<div className="flex items-center gap-3">
-						<Button type="submit" disabled={!dirty || update.isPending}>
-							{update.isPending && <Loader2 className="animate-spin" />}
-							Guardar
-						</Button>
-						{update.isSuccess && !dirty && (
-							<span className="text-sm text-muted-foreground">Guardado.</span>
-						)}
-					</div>
-				</form>
+					<dl className="text-sm">
+						<div className="flex justify-between gap-4">
+							<dt className="text-muted-foreground">Teléfono</dt>
+							<dd className="text-right tabular-nums">
+								{profile.data.phone ?? (
+									<span className="text-muted-foreground">Sin registrar</span>
+								)}
+							</dd>
+						</div>
+					</dl>
+					<p className="flex items-start gap-2 text-xs text-muted-foreground">
+						<Info className="mt-0.5 size-3.5 shrink-0" />
+						Tu teléfono sale de tu ficha en el sistema central de Elineas. Si no
+						es correcto, pide que lo actualicen allí.
+					</p>
+				</section>
 
 				{/*
 				 * Spec 05 §3 — *Perfil* es el cuarto destino del EmployeeShell y

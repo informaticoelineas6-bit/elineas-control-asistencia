@@ -4,7 +4,6 @@ import type {
 	DepartmentResponsibilities,
 	OwnProfile,
 	UpdateCompensationInput,
-	UpdateOwnProfileInput,
 	UpdateUserInput,
 	UserProfile,
 } from "@elineas/validations";
@@ -214,23 +213,6 @@ export function useUpdateResponsibilities() {
 			await queryClient.invalidateQueries({
 				queryKey: [...usersQueryKey, variables.id, "responsibilities"],
 			});
-			await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
-		},
-	});
-}
-
-export function useUpdateOwnProfile() {
-	const queryClient = useQueryClient();
-
-	return useMutation({
-		mutationFn: (input: UpdateOwnProfileInput): Promise<OwnProfile> =>
-			apiJson(usersSpec.updateMe.path, usersSpec.updateMe.response, {
-				method: usersSpec.updateMe.method,
-				body: JSON.stringify(usersSpec.updateMe.body.parse(input)),
-			}),
-		onSuccess: async () => {
-			await queryClient.invalidateQueries({ queryKey: ownProfileQueryKey });
-			// El teléfono también viaja en la sesión, que alimenta el aside.
 			await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
 		},
 	});
