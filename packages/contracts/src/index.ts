@@ -6,6 +6,7 @@ export * from "./auth.ts";
 export * from "./config.ts";
 export * from "./dashboard.ts";
 export * from "./departments.ts";
+export * from "./directory.ts";
 export * from "./incidents.ts";
 export * from "./locations.ts";
 export * from "./notifications.ts";

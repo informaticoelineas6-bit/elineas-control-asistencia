@@ -10,6 +10,7 @@ import {
 	profiles,
 	userDepartmentResponsibilities,
 } from "#/db/schema";
+import { assertLocallyEditable } from "#/lib/directory-authority.ts";
 import { audit } from "#/services/audit.ts";
 import type { Actor } from "#/services/users.ts";
 
@@ -155,6 +156,10 @@ export async function setResponsibilities(
 
 	const added = requested.filter((id) => !beforeIds.includes(id));
 	const removed = beforeIds.filter((id) => !requested.includes(id));
+
+	if (added.length > 0 || removed.length > 0) {
+		assertLocallyEditable("El ámbito departamental");
+	}
 
 	if (added.length === 0 && removed.length === 0) {
 		return toResponsibilities(

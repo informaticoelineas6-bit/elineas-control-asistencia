@@ -13,6 +13,8 @@ import { useDebouncedValue } from "#/hooks/use-debounced-value.ts";
 import { RequireRole } from "#/modules/auth/require-role.tsx";
 import { sessionQueryOptions } from "#/modules/auth/session.ts";
 import { departmentsQueryOptions } from "#/modules/departments/api.ts";
+import { directoryStatusQueryOptions } from "#/modules/directory/api.ts";
+import { DirectoryBanner } from "#/modules/directory/directory-banner.tsx";
 import { InlineError } from "#/modules/errors/inline-error.tsx";
 import {
 	identityConsoleUrl,
@@ -57,6 +59,9 @@ type OpenDialog =
  */
 function UsersPage() {
 	const session = useQuery(sessionQueryOptions());
+	const directory = useQuery(directoryStatusQueryOptions());
+	// El IS manda: departamento, teléfono y jefaturas se leen de allí.
+	const locked = directory.data?.authoritative ?? false;
 	const [search, setSearch] = useState("");
 	const [includeInactive, setIncludeInactive] = useState(false);
 	const [dialog, setDialog] = useState<OpenDialog>(null);
@@ -110,9 +115,10 @@ function UsersPage() {
 						<span className="font-medium text-foreground">
 							control-asistencia
 						</span>{" "}
-						— sin rol no puede ni entrar. Cuando la persona entra por primera
-						vez, aparece en esta lista sin departamento y sólo queda
-						asignárselo.
+						— sin rol no puede ni entrar.{" "}
+						{locked
+							? "El departamento, el teléfono y las jefaturas se toman de su ficha de empleado en el sistema central y llegan aquí al sincronizar."
+							: "Cuando la persona entra por primera vez, aparece en esta lista sin departamento y sólo queda asignárselo."}
 					</p>
 					{identityConsoleUrl && (
 						<Button variant="outline" size="sm" asChild>
@@ -129,6 +135,8 @@ function UsersPage() {
 				</div>
 			</div>
 
+			<DirectoryBanner what="Las personas y sus departamentos" />
+
 			{/* RN-02.3: los que se quedaron a medias, a la vista y no enterrados en la lista. */}
 			{incomplete.data && incomplete.data.length > 0 && (
 				<div className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-4">
@@ -141,8 +149,9 @@ function UsersPage() {
 									: `Hay ${incomplete.data.length} cuentas pendientes de configurar`}
 							</p>
 							<p className="mt-1 text-sm text-muted-foreground">
-								Entraron pero no tienen departamento, así que no pueden
-								registrar asistencia.
+								{locked
+									? "Su ficha en el sistema central no tiene un departamento principal, así que no pueden registrar asistencia. Se corrige allí y se refleja aquí al sincronizar."
+									: "Entraron pero no tienen departamento, así que no pueden registrar asistencia."}
 							</p>
 							<ul className="mt-3 space-y-2">
 								{incomplete.data.map((user) => (
@@ -158,13 +167,15 @@ function UsersPage() {
 												{user.email}
 											</span>
 										</div>
-										<Button
-											size="sm"
-											variant="outline"
-											onClick={() => setDialog({ kind: "edit", user })}
-										>
-											Asignar departamento
-										</Button>
+										{!locked && (
+											<Button
+												size="sm"
+												variant="outline"
+												onClick={() => setDialog({ kind: "edit", user })}
+											>
+												Asignar departamento
+											</Button>
+										)}
 									</li>
 								))}
 							</ul>
@@ -237,6 +248,7 @@ function UsersPage() {
 						onAction={onAction}
 						canDelete={isSuperadmin}
 						busyId={busyId}
+						scopeLocked={locked}
 					/>
 					<p className="text-xs text-muted-foreground">
 						{users.data.length}{" "}
@@ -262,6 +274,7 @@ function UsersPage() {
 					key={dialog.user.id}
 					user={dialog.user}
 					departments={departments.data ?? []}
+					locked={locked}
 					onClose={() => setDialog(null)}
 				/>
 			)}

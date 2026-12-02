@@ -22,6 +22,8 @@ import {
 	type DepartmentAction,
 	DepartmentsTable,
 } from "#/modules/departments/departments-table.tsx";
+import { directoryStatusQueryOptions } from "#/modules/directory/api.ts";
+import { DirectoryBanner } from "#/modules/directory/directory-banner.tsx";
 import { InlineError } from "#/modules/errors/inline-error.tsx";
 
 const PATH = "/departments" as const;
@@ -54,6 +56,9 @@ function DepartmentsPage() {
 	const departments = useQuery(
 		departmentsQueryOptions({ includePaused: true }),
 	);
+	const directory = useQuery(directoryStatusQueryOptions());
+	// El IS manda: el catálogo se edita allí, no aquí.
+	const catalogLocked = directory.data?.authoritative ?? false;
 	const [dialog, setDialog] = useState<OpenDialog>(null);
 	const [actionError, setActionError] = useState<Error | null>(null);
 
@@ -113,11 +118,15 @@ function DepartmentsPage() {
 						perfiles, los horarios, los descansos y el alcance de los reportes.
 					</p>
 				</div>
-				<Button onClick={() => setDialog({ kind: "create" })}>
-					<Plus />
-					Nuevo departamento
-				</Button>
+				{!catalogLocked && (
+					<Button onClick={() => setDialog({ kind: "create" })}>
+						<Plus />
+						Nuevo departamento
+					</Button>
+				)}
 			</div>
+
+			<DirectoryBanner what="Los departamentos" />
 
 			<InlineError error={actionError} />
 
@@ -137,17 +146,20 @@ function DepartmentsPage() {
 					<div>
 						<h2 className="font-medium">Todavía no hay departamentos</h2>
 						<p className="mt-1 max-w-sm text-sm text-muted-foreground">
-							Crea el primero para poder asignar personas. Hasta entonces, los
-							perfiles quedan incompletos y nadie puede registrar asistencia.
+							{catalogLocked
+								? "Se crean en el sistema central y aparecen aquí al sincronizar."
+								: "Crea el primero para poder asignar personas. Hasta entonces, los perfiles quedan incompletos y nadie puede registrar asistencia."}
 						</p>
 					</div>
-					<Button
-						variant="outline"
-						onClick={() => setDialog({ kind: "create" })}
-					>
-						<Plus />
-						Crear departamento
-					</Button>
+					{!catalogLocked && (
+						<Button
+							variant="outline"
+							onClick={() => setDialog({ kind: "create" })}
+						>
+							<Plus />
+							Crear departamento
+						</Button>
+					)}
 				</div>
 			)}
 
@@ -156,6 +168,7 @@ function DepartmentsPage() {
 					departments={departments.data}
 					onAction={onAction}
 					busyId={busyId}
+					catalogLocked={catalogLocked}
 				/>
 			)}
 

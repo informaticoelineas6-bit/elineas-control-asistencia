@@ -8,6 +8,7 @@ export * from "./currency.ts";
 export * from "./cursor.ts";
 export * from "./dashboard.ts";
 export * from "./departments.ts";
+export * from "./directory.ts";
 export * from "./geo.ts";
 export * from "./incidents.ts";
 export * from "./locations.ts";

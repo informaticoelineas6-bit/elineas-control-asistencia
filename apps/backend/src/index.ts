@@ -3,6 +3,10 @@ import { config } from "#/lib/config";
 import { withCorrelationId } from "#/lib/correlation.ts";
 import { withLiveScope } from "#/lib/live.ts";
 import { refreshYesterday } from "#/services/daily-facts-store.ts";
+import {
+	isDirectoryConfigured,
+	syncDirectoryNow,
+} from "#/services/directory-sync.ts";
 import { purgeReadNotifications } from "#/services/notifications.ts";
 import { processQueuedRuns } from "#/services/report-runs.ts";
 
@@ -72,6 +76,33 @@ background(
 	},
 	PURGE_TICK_MS,
 );
+
+/**
+ * El directorio central: pone al día la copia de personas y departamentos que
+ * manda el Identity Server. Sólo si hay credenciales; sin ellas se avisa **una
+ * vez** al arrancar, que es mejor que fallar en silencio cada cinco minutos. Un
+ * fallo (el IS caído) no tumba nada: la última copia buena sigue sirviendo y el
+ * estado marca cuándo pasa a considerarse vieja.
+ */
+if (isDirectoryConfigured()) {
+	background(
+		"directorio central",
+		async () => {
+			const result = await syncDirectoryNow();
+			const { perfiles, departamentos } = result.summary;
+			if (perfiles.conCambios + perfiles.crear + departamentos.crear > 0) {
+				console.log(
+					`[directorio central] ${perfiles.crear} perfiles nuevos, ${perfiles.conCambios} actualizados, ${departamentos.crear} departamentos nuevos`,
+				);
+			}
+		},
+		config.directory.syncIntervalMs,
+	);
+} else {
+	console.log(
+		"[directorio central] sin credenciales (IS_SERVICE_*): la sincronización está desactivada.",
+	);
+}
 
 export default {
 	port: config.port,

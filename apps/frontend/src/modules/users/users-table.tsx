@@ -71,12 +71,15 @@ export function UsersTable({
 	onAction,
 	canDelete,
 	busyId,
+	scopeLocked = false,
 }: {
 	users: UserProfile[];
 	onAction: (action: UserAction, user: UserProfile) => void;
 	/** Sólo `superadmin` borra de verdad (RN-02.8). */
 	canDelete: boolean;
 	busyId: string | null;
+	/** El IS manda: el ámbito (jefaturas) se lee de allí y no se edita aquí. */
+	scopeLocked?: boolean;
 }) {
 	return (
 		<div className="rounded-xl border">
@@ -139,12 +142,14 @@ export function UsersTable({
 											<Pencil />
 											Editar perfil
 										</DropdownMenuItem>
-										<DropdownMenuItem
-											onSelect={() => onAction("responsibilities", user)}
-										>
-											<Building2 />
-											Departamentos a cargo
-										</DropdownMenuItem>
+										{!scopeLocked && (
+											<DropdownMenuItem
+												onSelect={() => onAction("responsibilities", user)}
+											>
+												<Building2 />
+												Departamentos a cargo
+											</DropdownMenuItem>
+										)}
 										<DropdownMenuItem
 											onSelect={() => onAction("compensation", user)}
 										>

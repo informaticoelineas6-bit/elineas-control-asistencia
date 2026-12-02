@@ -12,6 +12,7 @@ import { auth } from "#/routes/auth";
 import { config as configRoutes } from "#/routes/config.ts";
 import { dashboard } from "#/routes/dashboard.ts";
 import { departments } from "#/routes/departments.ts";
+import { directory } from "#/routes/directory.ts";
 import { incidents } from "#/routes/incidents.ts";
 import { locations } from "#/routes/locations.ts";
 import { me } from "#/routes/me";
@@ -86,6 +87,7 @@ export function createApp() {
 	app.route("/api/reports", reports);
 	app.route("/api/admin", admin);
 	app.route("/api/audit", audit);
+	app.route("/api/directory", directory);
 	app.route("/api/notifications", notifications);
 	app.route("/api/payroll", payroll);
 	app.route("/api/rest-groups", restGroupsRouter);

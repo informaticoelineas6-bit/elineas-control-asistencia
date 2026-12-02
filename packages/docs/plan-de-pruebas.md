@@ -1214,3 +1214,23 @@ completos, en el orden en que un usuario real los viviría. Cada paso referencia
 4. Borra realmente un perfil ya desactivado (**02.14–02.15**, **19.22**).
 5. Confirma que sigue sin ver notificaciones ajenas pese al rol máximo (**14.2**) y que no existe
    consola SQL en ningún punto de la interfaz (**19.5**).
+
+---
+
+## 23 · Sincronización con el directorio central
+
+Se prueba con el Identity Server local y una cuenta de servicio de sólo lectura. Spec:
+[23](../specs/23-sincronizacion-directorio-central.md).
+
+- [ ] **23.1** `bun run directory:sync` (simulación) imprime el informe y **no escribe** departamentos ni perfiles.
+- [ ] **23.2** `bun run directory:sync --commit` vincula los departamentos y actualiza perfiles; repetirlo da 0 cambios.
+- [ ] **23.3** (global_manager) `GET /api/directory/status` muestra `configured`, la última corrida y `stale`; employee y jefe → 403.
+- [ ] **23.4** (global_manager) «Sincronizar ahora» en Departamentos/Usuarios aplica y refresca las listas; con el IS caído muestra el motivo (503).
+- [ ] **23.5** Dar de baja a alguien en el IS → tras sincronizar su perfil queda desactivado (`deactivation_source=sync`) y no puede entrar; reactivarlo en el IS lo reactiva solo si la baja fue de sincronización.
+- [ ] **23.6** Una baja manual en CA **no** se revierte aunque el IS lo dé por activo.
+- [ ] **23.7** Cambiar el departamento de una persona en el IS → se refleja aquí; cada cambio queda en bitácora con actor nulo.
+- [ ] **23.8** Persona con dos departamentos sin ranura principal → sin departamento, `principal_ambiguo`, aparece como pendiente y no puede marcar.
+- [ ] **23.9** (department_head) jefe de un departamento padre en el IS → ve y gestiona los hijos; el jefe de un hijo no ve el padre.
+- [ ] **23.10** Con `DIRECTORY_AUTHORITATIVE=true`: crear, renombrar y borrar departamentos, asignar departamento/teléfono y ámbitos adicionales → 409 con el motivo; pausa, grupos de descanso y sueldos siguen funcionando; la interfaz oculta esas acciones.
+- [ ] **23.11** Con el IS apagado el marcaje sigue funcionando y, pasada una hora, el estado marca la copia como vieja.
+

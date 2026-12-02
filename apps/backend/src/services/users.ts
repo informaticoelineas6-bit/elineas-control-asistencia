@@ -18,6 +18,7 @@ import {
 	employeeCompensation,
 	profiles,
 } from "#/db/schema";
+import { assertLocallyEditable } from "#/lib/directory-authority.ts";
 import { audit } from "#/services/audit.ts";
 import { notify } from "#/services/notifications.ts";
 
@@ -207,6 +208,7 @@ export async function updateOwnProfile(
 	const phone = patch.phone;
 
 	if (phone === before.phone) return getOwnProfile(profileId);
+	assertLocallyEditable("El teléfono");
 
 	await db.transaction(async (tx) => {
 		await tx
@@ -261,6 +263,9 @@ export async function updateUser(
 	if (!changingDepartment && !changingPhone && !changingContract) {
 		return requireUser(id);
 	}
+	if (changingDepartment)
+		assertLocallyEditable("El departamento de una persona");
+	if (changingPhone) assertLocallyEditable("El teléfono");
 
 	if (changingDepartment && patch.departmentId) {
 		const exists = await db.query.departments.findFirst({
@@ -383,6 +388,7 @@ export async function deactivateUser(
 				deactivatedAt,
 				deactivatedBy: actor.profileId,
 				deactivationReason: input.reason,
+				deactivationSource: "manual",
 				updatedAt: deactivatedAt,
 			})
 			.where(eq(profiles.id, id));
@@ -420,6 +426,7 @@ export async function reactivateUser(
 				deactivatedAt: null,
 				deactivatedBy: null,
 				deactivationReason: null,
+				deactivationSource: null,
 				updatedAt: new Date(),
 			})
 			.where(eq(profiles.id, id));
