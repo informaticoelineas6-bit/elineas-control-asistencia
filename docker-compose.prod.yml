@@ -44,8 +44,8 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:?falta POSTGRES_USER}:${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD}@${POSTGRES_HOST:?falta POSTGRES_HOST}:${POSTGRES_PORT:-5432}/elineas_control_asistencia
     volumes:
       - reports:/app/data/reports
-    ports:
-      - "127.0.0.1:${BACKEND_PORT:-3001}:3001"
+    # Sin `ports`: el backend NO se publica en el host. Solo el frontend lo
+    # alcanza, por la red privada `app`, y reenvía `/api/*` hacia él.
     healthcheck:
       test:
         [
@@ -65,6 +65,7 @@ services:
         max-file: "5"
     networks:
       - elineas-db
+      - app
 
   frontend:
     build:
@@ -74,7 +75,10 @@ services:
       args:
         # Se incrusta en el bundle del cliente en build-time (ver Dockerfile):
         # cambiar este valor exige reconstruir la imagen.
-        VITE_BACKEND_URL: ${VITE_BACKEND_URL:?falta VITE_BACKEND_URL}
+        # Vacío = mismo origen: el navegador llama a `/api/*` en el frontend,
+        # que lo reenvía al backend (ver apps/frontend/vite.config.ts).
+        VITE_BACKEND_URL: ${VITE_BACKEND_URL:-}
+        BACKEND_INTERNAL_URL: http://backend:3001
     image: elineas-control-asistencia-frontend:0.0.7
     container_name: elineas-control-asistencia-frontend
     restart: unless-stopped
@@ -92,6 +96,11 @@ services:
     cpus: 1
     environment:
       NODE_ENV: production
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - app
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-3004}:3004"
     healthcheck:
@@ -117,6 +126,8 @@ volumes:
   reports:
 
 networks:
+  # Privada entre frontend y backend; sin puertos publicados.
+  app:
   elineas-db:
     name: elineas_default
     external: true

@@ -41,7 +41,9 @@ CMD ["bun", "run", "dev", "--", "--host", "0.0.0.0"]
 # imagen, no basta con tocar el .env (ver docker-compose.prod.yml).
 FROM deps AS build
 ARG VITE_BACKEND_URL
+ARG BACKEND_INTERNAL_URL
 ENV VITE_BACKEND_URL=${VITE_BACKEND_URL}
+ENV BACKEND_INTERNAL_URL=${BACKEND_INTERNAL_URL}
 COPY . .
 WORKDIR /app/apps/frontend
 RUN bun run build

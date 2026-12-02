@@ -69,9 +69,12 @@ cp apps/backend/.env.production.example apps/backend/.env.production
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-Los puertos se publican solo en `127.0.0.1` (ver `docker-compose.prod.yml`):
-pon un reverse proxy con TLS delante (Caddy, nginx...) para exponerlos al
-exterior.
+Solo el **frontend** se publica en el host (`127.0.0.1:${FRONTEND_PORT}`, p. ej.
+3009). El **backend no publica ningún puerto**: vive en la red privada `app` y
+solo el frontend lo alcanza; el navegador llama a `/api/*` en el origen del
+frontend y este lo reenvía a `http://backend:3001`. Deja `VITE_BACKEND_URL`
+vacío en `.env`. Pon un reverse proxy con TLS delante (Caddy, nginx...) solo
+hacia el puerto del frontend; `FRONTEND_URL` del backend es ese mismo dominio.
 
 ## 2. Desplegar cambios
 
