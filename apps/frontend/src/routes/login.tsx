@@ -89,7 +89,7 @@ function LoginPage() {
 
 			<div className="w-full max-w-sm">
 				<div className="mb-8 flex flex-col items-center gap-3 text-center">
-					<div className="flex size-11 items-center justify-center rounded-xl bg-white/15 text-white ring-1 ring-white/25 backdrop-blur">
+					<div className="flex size-11 items-center justify-center rounded-md bg-white/15 text-white ring-1 ring-white/25 backdrop-blur">
 						<Clock className="size-5" />
 					</div>
 					<div>
@@ -198,10 +198,11 @@ function GoogleIcon() {
 }
 
 /**
- * Fondo del login: degradado en capas, siempre oscuro (no sigue el tema).
+ * Fondo del login: degradado en capas con los colores institucionales
+ * (azul, tinta y un toque de rojo), siempre oscuro (no sigue el tema).
  *
- * Las capas se apilan de fondo a frente — base, tinte difuminado, luces
- * radiales, viñeta y grano en `soft-light` — con `zIndex` explícito, porque van
+ * Las capas se apilan de fondo a frente — base, luces radiales,
+ * viñeta y grano en `soft-light` — con `zIndex` explícito, porque van
  * dentro de un contenedor `isolate` y el orden de composición es lo que hace
  * legible el formulario que va encima.
  */
@@ -213,17 +214,15 @@ function LoginBackground() {
 				style={{
 					zIndex: -5,
 					background:
-						"linear-gradient(193deg, #ecebed 0%, #b4a7c5 17%, #7154a7 34%, #372f4c 58%, #141318 76%, #030303 100%)",
+						"linear-gradient(193deg, oklch(55% 0.17 262) 0%, var(--brand-blue) 30%, var(--brand-ink-card) 58%, var(--brand-ink) 80%, oklch(14% 0.04 258.7) 100%)",
 				}}
 			/>
 			<div
 				className="absolute inset-0"
 				style={{
 					zIndex: -4,
-					backgroundImage:
-						"linear-gradient(90deg, rgba(114, 70, 195, 0.30) 0%, transparent 50%), linear-gradient(210deg, rgba(219, 213, 225, 0.20) 0%, transparent 50%)",
-					filter: "blur(12px)",
-					opacity: 0.28,
+					background:
+						"radial-gradient(ellipse at 61% 4%, oklch(100% 0 0 / 0.18), transparent 40%), radial-gradient(ellipse at 15% 85%, color-mix(in oklab, var(--brand-red) 28%, transparent), transparent 45%)",
 				}}
 			/>
 			<div
@@ -231,15 +230,7 @@ function LoginBackground() {
 				style={{
 					zIndex: -3,
 					background:
-						"radial-gradient(ellipse at 61% 4%, rgba(255,255,255,0.22), transparent 38%), radial-gradient(ellipse at 64% 32%, rgba(114, 70, 195, 0.22), transparent 42%)",
-				}}
-			/>
-			<div
-				className="absolute inset-0"
-				style={{
-					zIndex: -2,
-					background:
-						"radial-gradient(circle at center, transparent 25%, rgba(0,0,0,0.17) 58%, rgba(0,0,0,0.85) 100%), linear-gradient(to bottom, transparent 45%, rgba(0,0,0,0.76) 100%)",
+						"radial-gradient(circle at center, transparent 30%, oklch(0% 0 0 / 0.45) 100%)",
 				}}
 			/>
 			<div
