@@ -11,6 +11,7 @@ import {
 import { Skeleton } from "#/components/ui/skeleton.tsx";
 import { MaintenanceBanner } from "#/modules/admin/maintenance-banner.tsx";
 import { sessionQueryOptions } from "#/modules/auth/session.ts";
+import { UserMenu } from "#/modules/auth/user-menu.tsx";
 import { NotificationsLive } from "#/modules/notifications/live.tsx";
 import { NotificationsBell } from "#/modules/notifications/notifications-bell.tsx";
 import { AdminBottomBar } from "#/modules/shells/admin-bottom-bar.tsx";
@@ -83,8 +84,9 @@ function AuthedLayout() {
 					<SidebarTrigger className="-ml-1" />
 					<Separator orientation="vertical" className="mr-2 h-4" />
 					<span className="text-sm font-medium">Control de Asistencia</span>
-					<div className="ml-auto">
+					<div className="ml-auto flex items-center gap-1">
 						<NotificationsBell />
+						<UserMenu session={session.data} />
 					</div>
 				</header>
 				{/*
@@ -94,7 +96,7 @@ function AuthedLayout() {
 				 */}
 				<MaintenanceBanner />
 
-				<div className="min-w-0 flex-1 p-6">
+				<div className="mx-auto w-full min-w-0 flex-1 p-6">
 					<Outlet />
 				</div>
 

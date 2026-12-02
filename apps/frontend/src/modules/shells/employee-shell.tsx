@@ -7,6 +7,7 @@ import {
 	EMPLOYEE_NAV,
 	type NavBadge,
 } from "#/modules/auth/navigation.ts";
+import { UserMenu } from "#/modules/auth/user-menu.tsx";
 import { pendingIncidentsCountQueryOptions } from "#/modules/incidents/api.ts";
 import { NotificationsBell } from "#/modules/notifications/notifications-bell.tsx";
 
@@ -49,8 +50,9 @@ export function EmployeeShell({
 				<span className="truncate text-sm font-medium">
 					{session.profile?.fullName ?? "Control de Asistencia"}
 				</span>
-				<div className="ml-auto">
+				<div className="ml-auto flex items-center gap-1">
 					<NotificationsBell />
+					<UserMenu session={session} />
 				</div>
 			</header>
 

@@ -6,7 +6,6 @@ import { Button } from "#/components/ui/button.tsx";
 import {
 	Sidebar,
 	SidebarContent,
-	SidebarFooter,
 	SidebarGroup,
 	SidebarGroupContent,
 	SidebarGroupLabel,
@@ -23,11 +22,9 @@ import {
 	canAccess,
 	NAV_SECTIONS,
 	type NavBadge,
-	ROLE_LABELS,
 } from "#/modules/auth/navigation.ts";
 import { useLogout } from "#/modules/auth/session.ts";
 import { pendingIncidentsCountQueryOptions } from "#/modules/incidents/api.ts";
-import { ThemeToggle } from "#/modules/theme/theme-toggle.tsx";
 
 /**
  * Aside colapsable del panel.
@@ -50,9 +47,8 @@ import { ThemeToggle } from "#/modules/theme/theme-toggle.tsx";
  * pueda leerla.
  */
 export function AppSidebar({ session }: { session: Permissions }) {
-	const logout = useLogout();
 	const pathname = useRouterState({ select: (s) => s.location.pathname });
-	const { effectiveRole, user, profile } = session;
+	const { effectiveRole } = session;
 
 	const sections = NAV_SECTIONS.map((section) => ({
 		label: section.label,
@@ -147,34 +143,6 @@ export function AppSidebar({ session }: { session: Permissions }) {
 					</SidebarGroup>
 				))}
 			</SidebarContent>
-
-			<SidebarFooter>
-				<SidebarMenu>
-					<SidebarMenuItem>
-						<div className="flex items-center gap-2 overflow-hidden rounded-md p-2 text-sm group-data-[collapsible=icon]:hidden">
-							<div className="grid flex-1 leading-tight">
-								<span className="truncate font-medium">
-									{profile.fullName || user.email}
-								</span>
-								<span className="truncate text-xs text-muted-foreground">
-									{ROLE_LABELS[effectiveRole]}
-								</span>
-							</div>
-						</div>
-					</SidebarMenuItem>
-					<ThemeToggle />
-					<SidebarMenuItem>
-						<SidebarMenuButton
-							tooltip="Cerrar sesión"
-							onClick={() => logout.mutate()}
-							disabled={logout.isPending}
-						>
-							<LogOut />
-							<span>Cerrar sesión</span>
-						</SidebarMenuButton>
-					</SidebarMenuItem>
-				</SidebarMenu>
-			</SidebarFooter>
 
 			<SidebarRail />
 		</Sidebar>
