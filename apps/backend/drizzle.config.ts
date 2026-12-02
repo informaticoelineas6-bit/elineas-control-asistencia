@@ -11,6 +11,8 @@ export default defineConfig({
   out: './drizzle',
   schema: './src/db/schema.ts',
   dialect: 'postgresql',
+  // Las tablas viven en el esquema `asistencia`; sin esto drizzle-kit solo mira `public`.
+  schemaFilter: ['asistencia'],
   dbCredentials: {
     url: process.env.DATABASE_URL,
   },

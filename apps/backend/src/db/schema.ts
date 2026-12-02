@@ -8,7 +8,7 @@ import {
 	integer,
 	jsonb,
 	numeric,
-	pgTable,
+	pgSchema,
 	primaryKey,
 	text,
 	time,
@@ -17,6 +17,14 @@ import {
 	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
+
+/**
+ * Todas las tablas viven en el esquema `asistencia` (no en `public`), para
+ * convivir con otros proyectos en el mismo Postgres. El SQL crudo (migración
+ * legacy, pruebas) resuelve los nombres sin calificar gracias al `search_path`
+ * del pool (ver `db/index.ts`).
+ */
+export const asistencia = pgSchema("asistencia");
 
 /**
  * Esquema de la fundación de identidad: departamentos, perfiles y ámbito.
@@ -35,7 +43,7 @@ import {
  * 1 de la spec 01), y la organización es **plana** — no hay departamento padre
  * (decisión 2).
  */
-export const departments = pgTable(
+export const departments = asistencia.table(
 	"departments",
 	{
 		id: uuid().primaryKey().defaultRandom(),
@@ -87,7 +95,7 @@ export const departments = pgTable(
  * porque la identidad es externa, y no se empareja por correo porque un correo
  * puede cambiar (RN-00.44/45).
  */
-export const profiles = pgTable("profiles", {
+export const profiles = asistencia.table("profiles", {
 	id: uuid().primaryKey().defaultRandom(),
 	identityUserId: text("identity_user_id").notNull().unique(),
 	email: text().notNull(),
@@ -157,7 +165,7 @@ export const profiles = pgTable("profiles", {
  * El ámbito es lo único de autorización que sigue viviendo en nuestra base: el
  * IS dice qué rol tiene alguien, no qué departamentos gestiona (RN-00.43).
  */
-export const userDepartmentResponsibilities = pgTable(
+export const userDepartmentResponsibilities = asistencia.table(
 	"user_department_responsibilities",
 	{
 		id: uuid().primaryKey().defaultRandom(),
@@ -214,7 +222,7 @@ export const responsibilitiesRelations = relations(
  * a qué departamento se fuerzan los `global_manager` y esa referencia es
  * configurable, no un nombre escrito en el código.
  */
-export const appConfig = pgTable("app_config", {
+export const appConfig = asistencia.table("app_config", {
 	key: text().primaryKey(),
 	/**
 	 * Admite nulo: una clave puede estar **explícitamente puesta a nulo**, que no es
@@ -242,7 +250,7 @@ export const appConfig = pgTable("app_config", {
  * borrado del perfil que la originó, o el rastro se pierde justo cuando más
  * falta hace.
  */
-export const auditLog = pgTable(
+export const auditLog = asistencia.table(
 	"audit_log",
 	{
 		id: uuid().primaryKey().defaultRandom(),
@@ -276,7 +284,7 @@ export const auditLog = pgTable(
  * `dedupeKey` permite actualizar en vez de duplicar (spec 14 §5) — el índice
  * único parcial es lo que hace posible el upsert.
  */
-export const notifications = pgTable(
+export const notifications = asistencia.table(
 	"notifications",
 	{
 		id: uuid().primaryKey().defaultRandom(),
@@ -318,7 +326,7 @@ export const notifications = pgTable(
  * sueldos. Si algún día hace falta, es una tabla nueva con vigencias, no filas
  * duplicadas aquí.
  */
-export const employeeCompensation = pgTable("employee_compensation", {
+export const employeeCompensation = asistencia.table("employee_compensation", {
 	profileId: uuid("profile_id")
 		.primaryKey()
 		.references(() => profiles.id, { onDelete: "cascade" }),
@@ -370,7 +378,7 @@ export const notificationsRelations = relations(notifications, ({ one }) => ({
  * significa nada; el borrado del departamento, además, está bloqueado mientras
  * exista horario (spec 01 §5.2).
  */
-export const departmentSchedules = pgTable("department_schedules", {
+export const departmentSchedules = asistencia.table("department_schedules", {
 	id: uuid().primaryKey().defaultRandom(),
 	departmentId: uuid("department_id")
 		.notNull()
@@ -411,7 +419,7 @@ export const departmentSchedules = pgTable("department_schedules", {
  * pared, el mismo para todo el departamento, y convertirlo a instante es lo que
  * hace que se corra de día.
  */
-export const workCalendar = pgTable(
+export const workCalendar = asistencia.table(
 	"work_calendar",
 	{
 		id: uuid().primaryKey().defaultRandom(),
@@ -485,7 +493,7 @@ export const workCalendarRelations = relations(workCalendar, ({ one }) => ({
  * No hay borrado (RN-08.10): una sede con marcajes históricos detrás no se elimina,
  * se desactiva — el historial necesita seguir sabiendo contra qué se validó.
  */
-export const workLocations = pgTable(
+export const workLocations = asistencia.table(
 	"work_locations",
 	{
 		id: uuid().primaryKey().defaultRandom(),
@@ -541,7 +549,7 @@ export const workLocationsRelations = relations(workLocations, ({ many }) => ({
  *   §2 pedía evaluar: la reportería filtra por departamento constantemente, y el
  *   valor correcto para un reporte histórico es el de entonces, no el de hoy.
  */
-export const attendanceMarks = pgTable(
+export const attendanceMarks = asistencia.table(
 	"attendance_marks",
 	{
 		id: uuid().primaryKey().defaultRandom(),
@@ -670,7 +678,7 @@ export const attendanceMarksRelations = relations(
  * pasado, y el reporte del mes cerrado cambiaría al día siguiente de que alguien
  * mueva su descanso.
  */
-export const userRestSchedule = pgTable(
+export const userRestSchedule = asistencia.table(
 	"user_rest_schedule",
 	{
 		id: uuid().primaryKey().defaultRandom(),
@@ -714,7 +722,7 @@ export const userRestSchedule = pgTable(
  * El `DELETE` queda para el grupo que nunca tuvo miembros, que es el que se creó
  * por error.
  */
-export const restGroups = pgTable(
+export const restGroups = asistencia.table(
 	"rest_groups",
 	{
 		id: uuid().primaryKey().defaultRandom(),
@@ -756,7 +764,7 @@ export const restGroups = pgTable(
  * otro, y la resolución es la misma para todos los casos: la fila más reciente con
  * `effective_from ≤ D`.
  */
-export const restGroupMembers = pgTable(
+export const restGroupMembers = asistencia.table(
 	"rest_group_members",
 	{
 		id: uuid().primaryKey().defaultRandom(),
@@ -840,7 +848,7 @@ export const restGroupMembersRelations = relations(
  * `deactivated_by` en `profiles` (RN-02.8): si ese perfil se borra, el rastro de
  * quién decidió qué no debe desaparecer con él.
  */
-export const vacationRequests = pgTable(
+export const vacationRequests = asistencia.table(
 	"vacation_requests",
 	{
 		id: uuid().primaryKey().defaultRandom(),
@@ -920,7 +928,7 @@ export const vacationRequestsRelations = relations(
  * `vacation_requests`: si ese perfil se borra, el rastro de quién decidió qué no
  * debe desaparecer con él.
  */
-export const attendanceIncidents = pgTable(
+export const attendanceIncidents = asistencia.table(
 	"attendance_incidents",
 	{
 		id: uuid().primaryKey().defaultRandom(),
@@ -1015,7 +1023,7 @@ export const attendanceIncidentsRelations = relations(
  * que RN-13.10 —sin decisión, ANJ en el reporte y **sin** descuento— se lea de
  * un vistazo en vez de dependiendo de cómo se interprete un nulo.
  */
-export const attendanceAbsenceReviews = pgTable(
+export const attendanceAbsenceReviews = asistencia.table(
 	"attendance_absence_reviews",
 	{
 		id: uuid().primaryKey().defaultRandom(),
@@ -1090,7 +1098,7 @@ export const attendanceAbsenceReviewsRelations = relations(
  *   origen, y otros automáticos que vendrán de otras tablas; una FK a la
  *   revisión ataría la tabla al único origen que existe hoy.
  */
-export const payrollAdjustments = pgTable(
+export const payrollAdjustments = asistencia.table(
 	"payroll_adjustments",
 	{
 		id: uuid().primaryKey().defaultRandom(),
@@ -1171,7 +1179,7 @@ export const payrollAdjustmentsRelations = relations(
  * `payroll_adjustments`: una condición que dos peticiones simultáneas pueden
  * romper vive en la base.
  */
-export const attendanceRuleVersions = pgTable(
+export const attendanceRuleVersions = asistencia.table(
 	"attendance_rule_versions",
 	{
 		id: uuid().primaryKey().defaultRandom(),
@@ -1204,7 +1212,7 @@ export const attendanceRuleVersions = pgTable(
  * hechos distintos —qué pasó ese día y qué se decidió sobre él— y unirlos aquí
  * obligaría a partirlos otra vez en el reporte.
  */
-export const attendanceDailyFacts = pgTable(
+export const attendanceDailyFacts = asistencia.table(
 	"attendance_daily_facts",
 	{
 		userId: uuid("user_id")
@@ -1248,7 +1256,7 @@ export const attendanceDailyFacts = pgTable(
  * almacenamiento privado del servidor (RN-16.5); en el legacy era un bucket de
  * Supabase, que con la spec 00 ya no existe.
  */
-export const reportRuns = pgTable(
+export const reportRuns = asistencia.table(
 	"report_runs",
 	{
 		id: uuid().primaryKey().defaultRandom(),
@@ -1307,7 +1315,7 @@ export const reportRuns = pgTable(
  * jefe ("su departamento y todos los de debajo") es una consulta plana y no una
  * recursiva en cada petición. Incluye la fila `(d, d, 0)`.
  */
-export const departmentClosure = pgTable(
+export const departmentClosure = asistencia.table(
 	"department_closure",
 	{
 		ancestorId: uuid("ancestor_id")
@@ -1329,7 +1337,7 @@ export const departmentClosure = pgTable(
  * lectura): `employee_department` del sistema central. `is_head` marca al jefe de
  * ese departamento y `slot` su ranura (`primary`, `secondary` o nula).
  */
-export const profileDepartments = pgTable(
+export const profileDepartments = asistencia.table(
 	"profile_departments",
 	{
 		profileId: uuid("profile_id")
@@ -1348,7 +1356,7 @@ export const profileDepartments = pgTable(
 );
 
 /** Registro de cada corrida de la sincronización con el directorio central. */
-export const directorySyncRuns = pgTable(
+export const directorySyncRuns = asistencia.table(
 	"directory_sync_runs",
 	{
 		id: uuid().primaryKey().defaultRandom(),

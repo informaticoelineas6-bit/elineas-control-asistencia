@@ -20,6 +20,11 @@ if (!connectionString) {
  * Sin acceso al pool, ese criterio no se puede comprobar más que leyendo el
  * código, que es exactamente como el legacy acabó con su N+1 (punto 55).
  */
-export const pool = new Pool({ connectionString });
+export const pool = new Pool({
+	connectionString,
+	// Las tablas están en el esquema `asistencia`: el SQL crudo sin calificar
+	// (migración legacy, pruebas) tiene que resolverlas.
+	options: "-c search_path=asistencia,public",
+});
 
 export const db = drizzle(pool, { schema });

@@ -53,7 +53,8 @@ docker network inspect elineas_default >/dev/null || echo "FALTA elineas_default
 # Esta app tiene su propia base en ese Postgres — créala una sola vez:
 docker exec -it <nombre-del-contenedor-postgres> \
   psql -U <usuario-real> -c 'CREATE DATABASE "elineas_control_asistencia";'
-# Las tablas las crea Drizzle (bun run db:push / db:migrate, ver más abajo).
+# Las tablas viven en el esquema `asistencia` de esa base (no en `public`).
+# `db:push` lo crea solo (CREATE SCHEMA) junto con las tablas, ver § 3.
 
 # El .env NO se clona (está en .gitignore) — créalo a mano desde la plantilla.
 cp .env.example .env
@@ -73,8 +74,8 @@ Solo el **frontend** se publica en el host (`127.0.0.1:${FRONTEND_PORT}`, p. ej.
 3009). El **backend no publica ningún puerto**: vive en la red privada `app` y
 solo el frontend lo alcanza; el navegador llama a `/api/*` en el origen del
 frontend y este lo reenvía a `http://backend:3001`. Deja `VITE_BACKEND_URL`
-vacío en `.env`. Pon un reverse proxy con TLS delante (Caddy, nginx...) solo
-hacia el puerto del frontend; `FRONTEND_URL` del backend es ese mismo dominio.
+vacío en `.env`. Para exponerlo al exterior ver § 6 (cloudflared);
+`FRONTEND_URL` del backend es ese mismo dominio.
 
 ## 2. Desplegar cambios
 
@@ -111,6 +112,13 @@ servidor y corre el comando desde ahí:
 DATABASE_URL=postgres://<usuario>:<password>@<host-o-túnel>:5432/elineas_control_asistencia \
   bun run --filter backend db:push
 ```
+
+Las tablas se crean en el esquema **`asistencia`** (`schemaFilter` en
+`drizzle.config.ts`); si el esquema no existe, `db:push` lo crea. Para ver
+las tablas: `\dt asistencia.*`. El pool del backend fija
+`search_path=asistencia,public`, así que no hay que tocar nada en el usuario de
+Postgres. La carpeta `apps/backend/drizzle/` (migraciones antiguas, en `public`)
+**no se usa**: el despliegue es con `db:push`, no `db:migrate`.
 
 (Si el servidor no es alcanzable directo, abre un túnel SSH al puerto de
 Postgres y apunta `DATABASE_URL` a `localhost:<puerto-del-túnel>`.)
@@ -162,6 +170,39 @@ perfil sin identidad es alguien que no puede entrar el lunes.
 > §9 de esa spec: que el reporte mensual de un mes cerrado salga idéntico celda a
 > celda en los dos sistemas. Eso se hace a mano, con los dos vivos, **antes** de
 > apagar el legacy.
+
+## 6. Exponer con cloudflared
+
+TLS lo termina Cloudflare: no hace falta Caddy/nginx. El túnel solo apunta al
+**frontend**; el backend no se publica.
+
+1. En Cloudflare Zero Trust → Networks → Tunnels, en el túnel que ya corre en
+   el servidor, añade un *Public hostname*:
+   - Subdominio: `asistencia` · Dominio: `elineas.com`
+   - Servicio: depende de dónde corre `cloudflared`:
+     - **En el host** (systemd): `HTTP` → `localhost:3009`.
+     - **En un contenedor**: no ve `127.0.0.1` del host. Conéctalo a la red del
+       frontend y apunta al contenedor:
+       `docker network connect elineas-control-asistencia_app <contenedor-cloudflared>`
+       y servicio `HTTP` → `elineas-control-asistencia-frontend:3004`.
+       (El nombre de la red es `<carpeta-del-proyecto>_app`; compruébalo con
+       `docker network ls | grep app`.)
+   - Equivalente en `config.yml`:
+     ```yaml
+     ingress:
+       - hostname: asistencia.elineas.com
+         service: http://localhost:3009
+       - service: http_status:404
+     ```
+2. Tipo `HTTP` hacia el origen, no `HTTPS` (el contenedor no tiene certificado).
+3. `FRONTEND_URL=https://asistencia.elineas.com` en `.env.production`, y ese
+   origen dado de alta en `ALLOWED_ORIGIN` del Identity Server.
+4. Comprueba: `curl -sI https://asistencia.elineas.com | head -1` y
+   `curl -s https://asistencia.elineas.com/api/health`.
+5. No crees un hostname para el backend: no debe ser accesible desde fuera.
+
+El túnel envía la IP real del cliente en `CF-Connecting-IP`; el backend ve la
+del frontend a través del proxy interno.
 
 ## 5. Comandos del día a día
 
