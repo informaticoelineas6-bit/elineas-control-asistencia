@@ -105,7 +105,7 @@ function GpsDiagnosticsPage() {
 	};
 
 	return (
-		<div className="max-w-4xl space-y-6">
+		<div className="w-full space-y-6">
 			<div>
 				<h1 className="text-2xl font-semibold">Diagnóstico de GPS</h1>
 				<p className="mt-1 max-w-2xl text-sm text-muted-foreground">

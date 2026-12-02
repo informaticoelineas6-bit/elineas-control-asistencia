@@ -93,7 +93,7 @@ function ReportsPage() {
 	const canEnqueue = isManager || departmentId !== ALL;
 
 	return (
-		<div className="max-w-6xl space-y-6">
+		<div className="w-full space-y-6">
 			<div>
 				<h1 className="text-2xl font-semibold">Reportes</h1>
 				<p className="mt-1 text-sm text-muted-foreground">

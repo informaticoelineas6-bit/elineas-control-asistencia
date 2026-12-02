@@ -47,7 +47,7 @@ function ConfigPage() {
 	const loading = config.isPending || departments.isPending;
 
 	return (
-		<div className="max-w-6xl space-y-6">
+		<div className="w-full space-y-6">
 			<div>
 				<h1 className="text-2xl font-semibold">Configuración</h1>
 				<p className="mt-1 text-sm text-muted-foreground">
@@ -81,7 +81,7 @@ function ConfigPage() {
 							</TabsTrigger>
 						</TabsList>
 
-						<TabsContent value="general" className="max-w-4xl space-y-6">
+						<TabsContent value="general" className="space-y-6">
 							{/*
 							 * El aviso no es decorativo: desde esta pantalla no se ve la
 							 * consecuencia de un valor mal puesto. Se ve semanas después, en un

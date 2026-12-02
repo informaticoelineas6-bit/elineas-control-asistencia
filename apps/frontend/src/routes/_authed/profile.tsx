@@ -36,7 +36,7 @@ function OwnProfilePage() {
 
 	if (profile.isPending) {
 		return (
-			<div className="max-w-2xl space-y-4">
+			<div className="w-full space-y-4">
 				<Skeleton className="h-8 w-48" />
 				<Skeleton className="h-40 w-full" />
 			</div>
@@ -44,13 +44,13 @@ function OwnProfilePage() {
 	}
 
 	if (profile.error) {
-		return <InlineError error={profile.error} className="max-w-2xl" />;
+		return <InlineError error={profile.error} />;
 	}
 
 	if (!profile.data) return null;
 
 	return (
-		<div className="max-w-5xl space-y-6">
+		<div className="w-full space-y-6">
 			<div>
 				<h1 className="text-2xl font-semibold">Mi perfil</h1>
 				<p className="mt-1 text-sm text-muted-foreground">
