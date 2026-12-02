@@ -79,6 +79,14 @@ export async function signIn(
 		);
 	}
 
+	return readSignInResult(res);
+}
+
+/**
+ * Interpreta la respuesta de `sign-in` y de `google/exchange`, que son la misma:
+ * `{ user, token }` más el session token en la cabecera `set-auth-token`.
+ */
+async function readSignInResult(res: Response): Promise<SignInResult> {
 	const sessionToken = res.headers.get("set-auth-token");
 	if (!sessionToken) {
 		throw new IdentityError(
@@ -116,6 +124,57 @@ export async function signIn(
 		sessionToken,
 		jwt: body.token,
 	};
+}
+
+/**
+ * `GET /api/auth/google/start`: URL del IS a la que se redirige al navegador
+ * para elegir cuenta de Google. El IS devuelve al usuario a `redirectTo` con
+ * `?code=…&state=…` o `?error=CODIGO`. Google nunca crea cuentas: el usuario
+ * tiene que existir ya en el IS con ese correo.
+ */
+export function googleStartUrl(params: {
+	redirectTo: string;
+	codeChallenge: string;
+	state: string;
+}): string {
+	const url = authUrl("/api/auth/google/start");
+	url.searchParams.set("redirect_to", params.redirectTo);
+	url.searchParams.set("code_challenge", params.codeChallenge);
+	url.searchParams.set("state", params.state);
+	url.searchParams.set("systemSlug", config.systemSlug);
+	return url.toString();
+}
+
+/**
+ * `POST /api/auth/google/exchange`: canjea el código de un solo uso (60 s) más el
+ * `code_verifier` PKCE por la misma sesión que daría `sign-in`.
+ */
+export async function exchangeGoogleCode(
+	code: string,
+	codeVerifier: string,
+): Promise<SignInResult> {
+	let res: Response;
+	try {
+		res = await fetch(authUrl("/api/auth/google/exchange"), {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ code, code_verifier: codeVerifier }),
+		});
+	} catch (cause) {
+		throw new IdentityError(
+			503,
+			`No se pudo contactar con el Identity Server: ${String(cause)}`,
+		);
+	}
+
+	if (!res.ok) {
+		throw new IdentityError(
+			res.status >= 500 ? 503 : 401,
+			"No se pudo completar el inicio de sesión con Google.",
+		);
+	}
+
+	return readSignInResult(res);
 }
 
 /** `POST /api/auth/sign-out`. Revoca la sesión en el IS (RN-00.38). */

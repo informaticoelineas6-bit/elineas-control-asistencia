@@ -1,14 +1,24 @@
 import { authSpec } from "@elineas/contracts";
 import { getHighestRole } from "@elineas/validations";
+import type { Context } from "hono";
 import { Hono } from "hono";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { HTTPException } from "hono/http-exception";
+import { config } from "#/lib/config";
 import {
 	clearAuthCookies,
 	readSessionToken,
 	setJwtCookie,
 	setSessionCookie,
 } from "#/lib/cookies";
-import { IdentityError, signIn, signOut } from "#/lib/identity";
+import {
+	exchangeGoogleCode,
+	googleStartUrl,
+	IdentityError,
+	type SignInResult,
+	signIn,
+	signOut,
+} from "#/lib/identity";
 import { getRoles, invalidateRoles } from "#/lib/roles-cache";
 import { validate } from "#/lib/validate.ts";
 import {
@@ -24,24 +34,12 @@ import { remindMissingRestSchedule } from "#/services/rest-schedules.ts";
 export const auth = new Hono();
 
 /**
- * Login (spec 04 §4.1). El navegador manda las credenciales aquí, nunca al IS
- * (RN-00.35); este handler es quien recibe y custodia los tokens.
+ * Abre la sesión con lo que devolvió el IS, sea por contraseña o por Google: crea
+ * o localiza el perfil, comprueba que esté activo y tenga rol, deja las cookies
+ * y devuelve el contexto de autorización. Si algo lo impide lanza
+ * `HTTPException` **sin dejar tokens vivos** en el IS (RN-00.38).
  */
-auth.post("/login", validate("json", authSpec.login.body), async (c) => {
-	const { email, password } = c.req.valid("json");
-
-	let result: Awaited<ReturnType<typeof signIn>>;
-	try {
-		result = await signIn(email, password);
-	} catch (error) {
-		if (error instanceof IdentityError) {
-			throw new HTTPException(error.status as 401 | 403 | 502 | 503, {
-				message: error.message,
-			});
-		}
-		throw error;
-	}
-
+async function openSession(c: Context, result: SignInResult) {
 	const profile = await findOrCreateProfile(result.user);
 
 	// RN-00.30 + RN-00.38: si el perfil está desactivado no abrimos sesión aquí,
@@ -81,18 +79,146 @@ auth.post("/login", validate("json", authSpec.login.body), async (c) => {
 	// lanza: un aviso no puede impedir un inicio de sesión.
 	await remindMissingRestSchedule(scopedProfile, effectiveRole);
 
-	return c.json(
-		authSpec.login.response.parse({
-			user: result.user,
-			profile: toSessionProfile(
-				scopedProfile,
-				await departmentNameOf(scopedProfile.departmentId),
-			),
-			roles,
-			effectiveRole,
-			managedDepartmentIds: await getManagedDepartmentIds(scopedProfile),
-		}),
+	return authSpec.login.response.parse({
+		user: result.user,
+		profile: toSessionProfile(
+			scopedProfile,
+			await departmentNameOf(scopedProfile.departmentId),
+		),
+		roles,
+		effectiveRole,
+		managedDepartmentIds: await getManagedDepartmentIds(scopedProfile),
+	});
+}
+
+/**
+ * Login (spec 04 §4.1). El navegador manda las credenciales aquí, nunca al IS
+ * (RN-00.35); este handler es quien recibe y custodia los tokens.
+ */
+auth.post("/login", validate("json", authSpec.login.body), async (c) => {
+	const { email, password } = c.req.valid("json");
+
+	let result: Awaited<ReturnType<typeof signIn>>;
+	try {
+		result = await signIn(email, password);
+	} catch (error) {
+		if (error instanceof IdentityError) {
+			throw new HTTPException(error.status as 401 | 403 | 502 | 503, {
+				message: error.message,
+			});
+		}
+		throw error;
+	}
+
+	return c.json(await openSession(c, result));
+});
+
+// ── Login con Google (vía el IS) ──────────────────────────────────────────────
+// Redirect + PKCE, como el resto de sistemas de Elineas. Todo el flujo lo lleva
+// este backend: el verifier y el state viven en una cookie httpOnly y el código
+// se canjea aquí, de modo que ni los tokens ni el verifier pasan por JavaScript.
+
+const GOOGLE_FLOW_COOKIE = "ca_google_flow";
+const GOOGLE_FLOW_TTL_S = 10 * 60;
+const GOOGLE_CALLBACK_PATH = "/api/auth/google/callback";
+
+const base64Url = (bytes: Uint8Array) =>
+	Buffer.from(bytes).toString("base64url");
+
+const randomToken = (size: number) =>
+	base64Url(crypto.getRandomValues(new Uint8Array(size)));
+
+const googleCookieOptions = {
+	httpOnly: true,
+	secure: true,
+	// Lax basta: la vuelta del IS es una navegación de primer nivel (GET).
+	sameSite: "Lax",
+	path: "/api/auth/google",
+} as const;
+
+/** El navegador vuelve al login con un código; la pantalla lo traduce a texto. */
+function loginErrorRedirect(c: Context, code: string) {
+	const url = new URL("/login", config.frontendUrl);
+	url.searchParams.set("error", code);
+	return c.redirect(url.toString(), 302);
+}
+
+/** Lo abre el navegador: guarda el flujo PKCE y manda al usuario al IS/Google. */
+auth.get("/google/start", async (c) => {
+	const verifier = randomToken(32);
+	const state = randomToken(16);
+	const challenge = base64Url(
+		new Uint8Array(
+			await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
+		),
 	);
+
+	setCookie(c, GOOGLE_FLOW_COOKIE, JSON.stringify({ verifier, state }), {
+		...googleCookieOptions,
+		maxAge: GOOGLE_FLOW_TTL_S,
+	});
+
+	return c.redirect(
+		googleStartUrl({
+			redirectTo: new URL(GOOGLE_CALLBACK_PATH, config.publicApiUrl).toString(),
+			codeChallenge: challenge,
+			state,
+		}),
+		302,
+	);
+});
+
+/**
+ * Vuelta del IS: `?code=…&state=…` o `?error=CODIGO`. Canjea el código, abre la
+ * sesión igual que el login con contraseña y devuelve al usuario a la app.
+ */
+auth.get("/google/callback", async (c) => {
+	const raw = getCookie(c, GOOGLE_FLOW_COOKIE);
+	// De un solo uso, pase lo que pase.
+	deleteCookie(c, GOOGLE_FLOW_COOKIE, googleCookieOptions);
+
+	// Errores del IS (ACCOUNT_NOT_FOUND, NO_ROLES_IN_SYSTEM, GOOGLE_ACCESS_DENIED…).
+	const isError = c.req.query("error");
+	if (isError) return loginErrorRedirect(c, isError);
+
+	let flow: { verifier?: string; state?: string } | null = null;
+	try {
+		flow = raw ? JSON.parse(raw) : null;
+	} catch {
+		flow = null;
+	}
+	if (!flow?.verifier || !flow.state) {
+		return loginErrorRedirect(c, "FLOW_EXPIRED");
+	}
+
+	const code = c.req.query("code");
+	// Anti-CSRF: la vuelta tiene que ser la del inicio que lanzó este navegador.
+	if (!code || c.req.query("state") !== flow.state) {
+		return loginErrorRedirect(c, "STATE_INVALID");
+	}
+
+	try {
+		const result = await exchangeGoogleCode(code, flow.verifier);
+		await openSession(c, result);
+	} catch (error) {
+		if (error instanceof IdentityError) {
+			return loginErrorRedirect(
+				c,
+				error.status === 503 ? "IS_UNAVAILABLE" : "GOOGLE_AUTH_FAILED",
+			);
+		}
+		if (error instanceof HTTPException) {
+			return loginErrorRedirect(
+				c,
+				error.status === 403 && error.message.includes("desactivada")
+					? "ACCOUNT_DISABLED"
+					: "NO_ROLES_IN_SYSTEM",
+			);
+		}
+		throw error;
+	}
+
+	return c.redirect(new URL("/", config.frontendUrl).toString(), 302);
 });
 
 /**

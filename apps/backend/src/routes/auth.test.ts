@@ -58,6 +58,24 @@ mock.module("#/lib/identity", () => ({
 			jwt: `jwt|${identityUserId}`,
 		};
 	},
+	googleStartUrl: ({
+		redirectTo,
+		state,
+	}: {
+		redirectTo: string;
+		state: string;
+	}) => `https://is.test/google/start?redirect_to=${redirectTo}&state=${state}`,
+	exchangeGoogleCode: async (code: string) => {
+		if (code !== "buen-codigo") {
+			const { IdentityError } = await import("#/lib/identity");
+			throw new IdentityError(401, "código inválido");
+		}
+		return {
+			user: { identityUserId: "ana", email: "ana@test.local", name: "ana" },
+			sessionToken: "sess|ana",
+			jwt: "jwt|ana",
+		};
+	},
 	signOut: async (sessionToken: string) => {
 		identityServer.signedOut.push(sessionToken);
 	},
@@ -330,5 +348,84 @@ describe("cierre de sesión (§4.3)", () => {
 	test("cerrar sesión sin tenerla no es un error", async () => {
 		const res = await app.request("/api/auth/logout", { method: "POST" });
 		expect(res.status).toBe(200);
+	});
+});
+
+describe("login con Google", () => {
+	/** Arranca el flujo y devuelve la cookie del flujo y el state. */
+	async function start() {
+		const res = await get("/api/auth/google/start");
+		const cookie = cookieHeader(res);
+		const flow = JSON.parse(
+			decodeURIComponent(cookie.split("=").slice(1).join("=")),
+		) as { verifier: string; state: string };
+		return { res, cookie, state: flow.state };
+	}
+
+	test("start redirige al IS y guarda el flujo en una cookie httpOnly", async () => {
+		const { res, state } = await start();
+		expect(res.status).toBe(302);
+		expect(res.headers.get("location")).toContain(`state=${state}`);
+		expect(setCookies(res)[0]).toContain("HttpOnly");
+	});
+
+	test("callback con código y state válidos abre la sesión", async () => {
+		const { cookie, state } = await start();
+		const res = await get(
+			`/api/auth/google/callback?code=buen-codigo&state=${state}`,
+			cookie,
+		);
+		expect(res.status).toBe(302);
+		expect(new URL(res.headers.get("location") ?? "").pathname).toBe("/");
+		expect(
+			setCookies(res).some((c) => c.startsWith(`${SESSION_COOKIE}=`)),
+		).toBe(true);
+	});
+
+	test("un state distinto se rechaza y no abre sesión (anti-CSRF)", async () => {
+		const { cookie } = await start();
+		const res = await get(
+			"/api/auth/google/callback?code=buen-codigo&state=otro",
+			cookie,
+		);
+		expect(res.headers.get("location")).toContain("error=STATE_INVALID");
+		expect(
+			setCookies(res).some(
+				(c) =>
+					c.startsWith(`${SESSION_COOKIE}=`) &&
+					!c.includes("Max-Age=0") &&
+					!/=;/.test(c),
+			),
+		).toBe(false);
+	});
+
+	test("sin la cookie del flujo, el intento caducó", async () => {
+		const res = await get("/api/auth/google/callback?code=x&state=y");
+		expect(res.headers.get("location")).toContain("error=FLOW_EXPIRED");
+	});
+
+	test("un error del IS vuelve al login con su código", async () => {
+		const { cookie } = await start();
+		const res = await get(
+			"/api/auth/google/callback?error=ACCOUNT_NOT_FOUND",
+			cookie,
+		);
+		expect(res.headers.get("location")).toContain("error=ACCOUNT_NOT_FOUND");
+	});
+
+	test("un perfil desactivado no entra y no deja tokens vivos", async () => {
+		await login("ana"); // crea el perfil "ana" (el doble devuelve ana@test.local)
+		await db
+			.update(profiles)
+			.set({ isActive: false })
+			.where(eq(profiles.email, "ana@test.local"));
+		const { cookie, state } = await start();
+		const res = await get(
+			`/api/auth/google/callback?code=buen-codigo&state=${state}`,
+			cookie,
+		);
+		expect(res.headers.get("location")).toContain("error=ACCOUNT_DISABLED");
+		expect(identityServer.signedOut).toContain("sess|ana");
+		await db.delete(profiles).where(eq(profiles.email, "ana@test.local"));
 	});
 });

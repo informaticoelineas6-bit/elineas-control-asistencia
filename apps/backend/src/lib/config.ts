@@ -20,6 +20,17 @@ export const config = {
 	/** Slug con el que este sistema está registrado en el IS (RN-00.31). */
 	systemSlug: process.env.SYSTEM_SLUG ?? "control-asistencia",
 	frontendUrl: process.env.FRONTEND_URL ?? "http://localhost:3004",
+	/**
+	 * Origen público desde el que el navegador llega a `/api/*`: es donde el IS
+	 * devuelve al usuario tras Google y donde quedan las cookies. En producción es
+	 * el del frontend (que reenvía `/api`); en local, con backend aparte, el del
+	 * backend (p. ej. http://localhost:3001). Su origen debe estar en
+	 * `GOOGLE_REDIRECT_ORIGINS` del IS.
+	 */
+	publicApiUrl:
+		process.env.PUBLIC_API_URL ??
+		process.env.FRONTEND_URL ??
+		"http://localhost:3004",
 	port: Number(process.env.PORT ?? 3001),
 	/**
 	 * TTL de la caché de roles (RN-00.41). Es lo que tarda en aplicarse aquí un
