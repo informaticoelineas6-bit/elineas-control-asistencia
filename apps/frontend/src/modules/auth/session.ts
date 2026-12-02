@@ -52,6 +52,57 @@ export function useLogin() {
 	});
 }
 
+/** Respuesta de `POST /api/auth/google/complete`. */
+export type GoogleCompleteResult =
+	| { ok: true; session: Permissions }
+	| { ok: false; code: string };
+
+/**
+ * Paso 1 del login con Google: pide al backend la URL del IS (y deja la cookie
+ * del flujo PKCE) y devuelve la URL a la que navegar. Igual que
+ * elineas-transferencia: el navegador navega a una URL que se le entrega, no se
+ * confía en una redirección HTTP a través del proxy `/api`.
+ */
+export async function startGoogleLogin(): Promise<string> {
+	const res = await apiFetch("/api/auth/google/start", { method: "POST" });
+	if (!res.ok) throw await apiError(res);
+	const body = (await res.json()) as { url: string };
+	return body.url;
+}
+
+/**
+ * Paso 2: canjea lo que el IS dejó en la URL de vuelta. El código es de un solo
+ * uso, así que se deduplica por `code`+`state` (React StrictMode monta dos veces
+ * en desarrollo y el segundo canje fallaría).
+ */
+const completions = new Map<string, Promise<GoogleCompleteResult>>();
+export function completeGoogleLogin(input: {
+	code?: string;
+	state?: string;
+	error?: string;
+}): Promise<GoogleCompleteResult> {
+	const key = JSON.stringify(input);
+	let pending = completions.get(key);
+	if (!pending) {
+		pending = (async () => {
+			const res = await apiFetch("/api/auth/google/complete", {
+				method: "POST",
+				body: JSON.stringify(input),
+			});
+			if (!res.ok) throw await apiError(res);
+			const body = (await res.json()) as GoogleCompleteResult;
+			return body.ok
+				? {
+						ok: true,
+						session: authSpec.login.response.parse(body.session),
+					}
+				: body;
+		})();
+		completions.set(key, pending);
+	}
+	return pending;
+}
+
 export function useLogout() {
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();

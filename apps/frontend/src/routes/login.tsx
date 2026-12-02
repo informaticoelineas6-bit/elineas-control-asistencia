@@ -4,9 +4,8 @@ import { useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
-import { apiUrl } from "#/lib/api-client.ts";
 import { defaultRouteFor } from "#/modules/auth/navigation.ts";
-import { useLogin } from "#/modules/auth/session.ts";
+import { startGoogleLogin, useLogin } from "#/modules/auth/session.ts";
 import { InlineError } from "#/modules/errors/inline-error.tsx";
 import { useShell } from "#/modules/shells/use-shell.ts";
 
@@ -51,6 +50,20 @@ function LoginPage() {
 	const shell = useShell(null);
 	const [email, setEmail] = useState("");
 	const [password, setPassword] = useState("");
+	const [googlePending, setGooglePending] = useState(false);
+	const [googleFailed, setGoogleFailed] = useState(false);
+
+	const onGoogle = async () => {
+		setGooglePending(true);
+		setGoogleFailed(false);
+		try {
+			// Navegación completa hacia el IS → Google; vuelve a /auth/google/callback.
+			window.location.assign(await startGoogleLogin());
+		} catch {
+			setGooglePending(false);
+			setGoogleFailed(true);
+		}
+	};
 
 	const onSubmit = (event: React.FormEvent) => {
 		event.preventDefault();
@@ -134,12 +147,20 @@ function LoginPage() {
 						<span className="h-px flex-1 bg-border" />
 					</div>
 
-					{/* Navegación completa, no fetch: el backend redirige a Google. */}
-					<Button variant="outline" className="w-full" asChild>
-						<a href={apiUrl("/api/auth/google/start")}>
-							<GoogleIcon />
-							Entrar con Google
-						</a>
+					{googleFailed ? (
+						<p role="alert" className="text-sm text-destructive">
+							{GOOGLE_ERROR_FALLBACK}
+						</p>
+					) : null}
+					<Button
+						type="button"
+						variant="outline"
+						className="w-full"
+						disabled={googlePending}
+						onClick={() => void onGoogle()}
+					>
+						<GoogleIcon />
+						{googlePending ? "Redirigiendo…" : "Entrar con Google"}
 					</Button>
 				</form>
 

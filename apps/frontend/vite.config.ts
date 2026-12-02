@@ -19,7 +19,16 @@ const config = defineConfig({
 			// `/api/*` en el origen del frontend y este servidor lo reenvía por
 			// la red interna de compose. Se fija en build-time.
 			routeRules: {
-				"/api/**": { proxy: `${backendInternalUrl}/api/**` },
+				// `redirect: "manual"`: el proxy usa `fetch`, que por defecto SIGUE
+				// las redirecciones. Sin esto, `/api/auth/google/start` (302 hacia
+				// el IS/Google) se resolvía en el servidor y el navegador acababa
+				// viendo el HTML de Google bajo la URL de la app.
+				"/api/**": {
+					proxy: {
+						to: `${backendInternalUrl}/api/**`,
+						fetchOptions: { redirect: "manual" },
+					},
+				},
 			},
 		}),
 		tailwindcss(),

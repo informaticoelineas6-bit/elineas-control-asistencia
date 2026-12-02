@@ -120,7 +120,8 @@ auth.post("/login", validate("json", authSpec.login.body), async (c) => {
 
 const GOOGLE_FLOW_COOKIE = "ca_google_flow";
 const GOOGLE_FLOW_TTL_S = 10 * 60;
-const GOOGLE_CALLBACK_PATH = "/api/auth/google/callback";
+// Pantalla del frontend a la que el IS devuelve al navegador.
+const GOOGLE_CALLBACK_PATH = "/auth/google/callback";
 
 const base64Url = (bytes: Uint8Array) =>
 	Buffer.from(bytes).toString("base64url");
@@ -136,15 +137,17 @@ const googleCookieOptions = {
 	path: "/api/auth/google",
 } as const;
 
-/** El navegador vuelve al login con un código; la pantalla lo traduce a texto. */
-function loginErrorRedirect(c: Context, code: string) {
-	const url = new URL("/login", config.frontendUrl);
-	url.searchParams.set("error", code);
-	return c.redirect(url.toString(), 302);
-}
+/** Lo que devuelve `complete`: la sesión, o el código que la pantalla traduce a texto. */
+const googleFailure = (c: Context, code: string) =>
+	c.json({ ok: false, code } as const);
 
-/** Lo abre el navegador: guarda el flujo PKCE y manda al usuario al IS/Google. */
-auth.get("/google/start", async (c) => {
+/**
+ * Paso 1 (como elineas-transferencia): guarda el flujo PKCE en una cookie
+ * httpOnly y devuelve la URL del IS a la que el NAVEGADOR navega. No es una
+ * redirección HTTP a propósito: el frontend reenvía `/api/*` y un 302 que
+ * pasara por ese proxy no llegaría al navegador.
+ */
+auth.post("/google/start", async (c) => {
 	const verifier = randomToken(32);
 	const state = randomToken(16);
 	const challenge = base64Url(
@@ -158,28 +161,37 @@ auth.get("/google/start", async (c) => {
 		maxAge: GOOGLE_FLOW_TTL_S,
 	});
 
-	return c.redirect(
-		googleStartUrl({
-			redirectTo: new URL(GOOGLE_CALLBACK_PATH, config.publicApiUrl).toString(),
+	return c.json({
+		url: googleStartUrl({
+			redirectTo: new URL(
+				GOOGLE_CALLBACK_PATH,
+				config.frontendUrl,
+			).toString(),
 			codeChallenge: challenge,
 			state,
 		}),
-		302,
-	);
+	});
 });
 
 /**
- * Vuelta del IS: `?code=…&state=…` o `?error=CODIGO`. Canjea el código, abre la
- * sesión igual que el login con contraseña y devuelve al usuario a la app.
+ * Paso 2: la pantalla `/auth/google/callback` manda aquí lo que el IS puso en la
+ * URL (`code` + `state`, o `error`). Canjea el código, abre la sesión igual que
+ * el login con contraseña y devuelve la sesión; ante cualquier fallo, `ok: false`
+ * con un código.
  */
-auth.get("/google/callback", async (c) => {
+auth.post("/google/complete", async (c) => {
 	const raw = getCookie(c, GOOGLE_FLOW_COOKIE);
 	// De un solo uso, pase lo que pase.
 	deleteCookie(c, GOOGLE_FLOW_COOKIE, googleCookieOptions);
 
+	const body = (await c.req.json().catch(() => null)) as {
+		code?: unknown;
+		state?: unknown;
+		error?: unknown;
+	} | null;
+
 	// Errores del IS (ACCOUNT_NOT_FOUND, NO_ROLES_IN_SYSTEM, GOOGLE_ACCESS_DENIED…).
-	const isError = c.req.query("error");
-	if (isError) return loginErrorRedirect(c, isError);
+	if (typeof body?.error === "string") return googleFailure(c, body.error);
 
 	let flow: { verifier?: string; state?: string } | null = null;
 	try {
@@ -187,28 +199,25 @@ auth.get("/google/callback", async (c) => {
 	} catch {
 		flow = null;
 	}
-	if (!flow?.verifier || !flow.state) {
-		return loginErrorRedirect(c, "FLOW_EXPIRED");
-	}
+	if (!flow?.verifier || !flow.state) return googleFailure(c, "FLOW_EXPIRED");
 
-	const code = c.req.query("code");
 	// Anti-CSRF: la vuelta tiene que ser la del inicio que lanzó este navegador.
-	if (!code || c.req.query("state") !== flow.state) {
-		return loginErrorRedirect(c, "STATE_INVALID");
+	if (typeof body?.code !== "string" || body.state !== flow.state) {
+		return googleFailure(c, "STATE_INVALID");
 	}
 
 	try {
-		const result = await exchangeGoogleCode(code, flow.verifier);
-		await openSession(c, result);
+		const result = await exchangeGoogleCode(body.code, flow.verifier);
+		return c.json({ ok: true, session: await openSession(c, result) } as const);
 	} catch (error) {
 		if (error instanceof IdentityError) {
-			return loginErrorRedirect(
+			return googleFailure(
 				c,
 				error.status === 503 ? "IS_UNAVAILABLE" : "GOOGLE_AUTH_FAILED",
 			);
 		}
 		if (error instanceof HTTPException) {
-			return loginErrorRedirect(
+			return googleFailure(
 				c,
 				error.status === 403 && error.message.includes("desactivada")
 					? "ACCOUNT_DISABLED"
@@ -217,8 +226,6 @@ auth.get("/google/callback", async (c) => {
 		}
 		throw error;
 	}
-
-	return c.redirect(new URL("/", config.frontendUrl).toString(), 302);
 });
 
 /**

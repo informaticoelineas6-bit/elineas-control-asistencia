@@ -352,31 +352,43 @@ describe("cierre de sesión (§4.3)", () => {
 });
 
 describe("login con Google", () => {
-	/** Arranca el flujo y devuelve la cookie del flujo y el state. */
+	const post = (path: string, body: unknown, cookie?: string) =>
+		app.request(path, {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				...(cookie ? { Cookie: cookie } : {}),
+			},
+			body: JSON.stringify(body),
+		});
+
+	/** Arranca el flujo y devuelve la cookie del flujo, el state y la URL del IS. */
 	async function start() {
-		const res = await get("/api/auth/google/start");
+		const res = await post("/api/auth/google/start", {});
 		const cookie = cookieHeader(res);
 		const flow = JSON.parse(
 			decodeURIComponent(cookie.split("=").slice(1).join("=")),
 		) as { verifier: string; state: string };
-		return { res, cookie, state: flow.state };
+		const { url } = (await res.json()) as { url: string };
+		return { res, cookie, state: flow.state, url };
 	}
 
-	test("start redirige al IS y guarda el flujo en una cookie httpOnly", async () => {
-		const { res, state } = await start();
-		expect(res.status).toBe(302);
-		expect(res.headers.get("location")).toContain(`state=${state}`);
+	test("start devuelve la URL del IS y guarda el flujo en una cookie httpOnly", async () => {
+		const { res, state, url } = await start();
+		expect(res.status).toBe(200);
+		expect(url).toContain(`state=${state}`);
 		expect(setCookies(res)[0]).toContain("HttpOnly");
 	});
 
-	test("callback con código y state válidos abre la sesión", async () => {
+	test("complete con código y state válidos abre la sesión", async () => {
 		const { cookie, state } = await start();
-		const res = await get(
-			`/api/auth/google/callback?code=buen-codigo&state=${state}`,
+		const res = await post(
+			"/api/auth/google/complete",
+			{ code: "buen-codigo", state },
 			cookie,
 		);
-		expect(res.status).toBe(302);
-		expect(new URL(res.headers.get("location") ?? "").pathname).toBe("/");
+		const body = (await res.json()) as { ok: boolean };
+		expect(body.ok).toBe(true);
 		expect(
 			setCookies(res).some((c) => c.startsWith(`${SESSION_COOKIE}=`)),
 		).toBe(true);
@@ -384,11 +396,12 @@ describe("login con Google", () => {
 
 	test("un state distinto se rechaza y no abre sesión (anti-CSRF)", async () => {
 		const { cookie } = await start();
-		const res = await get(
-			"/api/auth/google/callback?code=buen-codigo&state=otro",
+		const res = await post(
+			"/api/auth/google/complete",
+			{ code: "buen-codigo", state: "otro" },
 			cookie,
 		);
-		expect(res.headers.get("location")).toContain("error=STATE_INVALID");
+		expect(await res.json()).toEqual({ ok: false, code: "STATE_INVALID" });
 		expect(
 			setCookies(res).some(
 				(c) =>
@@ -400,17 +413,24 @@ describe("login con Google", () => {
 	});
 
 	test("sin la cookie del flujo, el intento caducó", async () => {
-		const res = await get("/api/auth/google/callback?code=x&state=y");
-		expect(res.headers.get("location")).toContain("error=FLOW_EXPIRED");
+		const res = await post("/api/auth/google/complete", {
+			code: "x",
+			state: "y",
+		});
+		expect(await res.json()).toEqual({ ok: false, code: "FLOW_EXPIRED" });
 	});
 
-	test("un error del IS vuelve al login con su código", async () => {
+	test("un error del IS vuelve con su código", async () => {
 		const { cookie } = await start();
-		const res = await get(
-			"/api/auth/google/callback?error=ACCOUNT_NOT_FOUND",
+		const res = await post(
+			"/api/auth/google/complete",
+			{ error: "ACCOUNT_NOT_FOUND" },
 			cookie,
 		);
-		expect(res.headers.get("location")).toContain("error=ACCOUNT_NOT_FOUND");
+		expect(await res.json()).toEqual({
+			ok: false,
+			code: "ACCOUNT_NOT_FOUND",
+		});
 	});
 
 	test("un perfil desactivado no entra y no deja tokens vivos", async () => {
@@ -420,11 +440,12 @@ describe("login con Google", () => {
 			.set({ isActive: false })
 			.where(eq(profiles.email, "ana@test.local"));
 		const { cookie, state } = await start();
-		const res = await get(
-			`/api/auth/google/callback?code=buen-codigo&state=${state}`,
+		const res = await post(
+			"/api/auth/google/complete",
+			{ code: "buen-codigo", state },
 			cookie,
 		);
-		expect(res.headers.get("location")).toContain("error=ACCOUNT_DISABLED");
+		expect(await res.json()).toEqual({ ok: false, code: "ACCOUNT_DISABLED" });
 		expect(identityServer.signedOut).toContain("sess|ana");
 		await db.delete(profiles).where(eq(profiles.email, "ana@test.local"));
 	});
