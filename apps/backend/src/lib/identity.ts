@@ -265,3 +265,101 @@ export async function fetchRoles(
 		return null;
 	}
 }
+
+/**
+ * Solicitudes de tarea (`/api/tasks/systems/{slug}/requests`).
+ *
+ * Estos endpoints piden el **JWT** de la persona (no el session token) y el IS
+ * exige que administre este sistema: el rol de aquí es la primera puerta, la del
+ * IS es la que cuenta. Se traduce el estado HTTP del IS a un mensaje que quien
+ * rellena el formulario pueda leer.
+ */
+const taskRequestsPath = () =>
+	`/api/tasks/systems/${encodeURIComponent(config.systemSlug)}/requests`;
+
+function taskRequestsError(
+	status: number,
+	body: { error?: string } | null,
+): IdentityError {
+	if (status === 403) {
+		return new IdentityError(
+			403,
+			"Solo los administradores de este sistema pueden crear y ver solicitudes de tarea.",
+		);
+	}
+	if (status === 401) {
+		return new IdentityError(401, "La sesión expiró. Vuelve a iniciar sesión.");
+	}
+	if (status === 404) {
+		return new IdentityError(
+			502,
+			"El servidor de identidad no conoce las solicitudes de tarea (¿está actualizado?).",
+		);
+	}
+	return new IdentityError(
+		status >= 500 || status === 429 ? 503 : 502,
+		body?.error ??
+			`El servidor de identidad respondió ${status} con las solicitudes de tarea.`,
+	);
+}
+
+async function taskRequestsCall(
+	jwt: string,
+	init: { method: "GET" } | { method: "POST"; body: unknown },
+): Promise<unknown> {
+	let res: Response;
+	try {
+		res = await fetch(authUrl(taskRequestsPath()), {
+			method: init.method,
+			headers: {
+				Authorization: `Bearer ${jwt}`,
+				...("body" in init ? { "Content-Type": "application/json" } : {}),
+			},
+			body: "body" in init ? JSON.stringify(init.body) : undefined,
+			signal: AbortSignal.timeout(15_000),
+		});
+	} catch (cause) {
+		throw new IdentityError(
+			503,
+			`No se pudo contactar con el Identity Server: ${String(cause)}`,
+		);
+	}
+	if (!res.ok) {
+		const body = (await res.json().catch(() => null)) as {
+			error?: string;
+		} | null;
+		throw taskRequestsError(res.status, body);
+	}
+	return res.json().catch(() => null);
+}
+
+export async function listTaskRequests(jwt: string): Promise<unknown[]> {
+	const body = (await taskRequestsCall(jwt, { method: "GET" })) as {
+		requests?: unknown[];
+	} | null;
+	return body?.requests ?? [];
+}
+
+export async function createTaskRequest(
+	jwt: string,
+	input: {
+		title: string;
+		description: string;
+		priority: string;
+		dueDate?: string;
+		subtasks?: string[];
+	},
+): Promise<void> {
+	await taskRequestsCall(jwt, {
+		method: "POST",
+		body: {
+			title: input.title,
+			description: input.description,
+			priority: input.priority,
+			...(input.dueDate ? { dueDate: input.dueDate } : {}),
+			...(input.subtasks?.length
+				? { subtasks: input.subtasks.map((title) => ({ title })) }
+				: {}),
+		},
+	});
+}

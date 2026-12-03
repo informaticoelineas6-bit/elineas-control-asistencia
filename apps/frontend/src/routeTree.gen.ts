@@ -29,6 +29,7 @@ import { Route as AuthedProfileRouteImport } from './routes/_authed/profile'
 import { Route as AuthedReportsRouteImport } from './routes/_authed/reports'
 import { Route as AuthedRestDaysRouteImport } from './routes/_authed/rest-days'
 import { Route as AuthedSettingsRouteImport } from './routes/_authed/settings'
+import { Route as AuthedTaskRequestsRouteImport } from './routes/_authed/task-requests'
 import { Route as AuthedTeamRouteImport } from './routes/_authed/team'
 import { Route as AuthedUsersRouteImport } from './routes/_authed/users'
 import { Route as AuthGoogleCallbackRouteImport } from './routes/auth.google.callback'
@@ -132,6 +133,11 @@ const AuthedSettingsRoute = AuthedSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedTaskRequestsRoute = AuthedTaskRequestsRouteImport.update({
+  id: '/task-requests',
+  path: '/task-requests',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedTeamRoute = AuthedTeamRouteImport.update({
   id: '/team',
   path: '/team',
@@ -168,6 +174,7 @@ export interface FileRoutesByFullPath {
   '/reports': typeof AuthedReportsRoute
   '/rest-days': typeof AuthedRestDaysRoute
   '/settings': typeof AuthedSettingsRoute
+  '/task-requests': typeof AuthedTaskRequestsRoute
   '/team': typeof AuthedTeamRoute
   '/users': typeof AuthedUsersRoute
   '/auth/google/callback': typeof AuthGoogleCallbackRoute
@@ -192,6 +199,7 @@ export interface FileRoutesByTo {
   '/reports': typeof AuthedReportsRoute
   '/rest-days': typeof AuthedRestDaysRoute
   '/settings': typeof AuthedSettingsRoute
+  '/task-requests': typeof AuthedTaskRequestsRoute
   '/team': typeof AuthedTeamRoute
   '/users': typeof AuthedUsersRoute
   '/auth/google/callback': typeof AuthGoogleCallbackRoute
@@ -218,6 +226,7 @@ export interface FileRoutesById {
   '/_authed/reports': typeof AuthedReportsRoute
   '/_authed/rest-days': typeof AuthedRestDaysRoute
   '/_authed/settings': typeof AuthedSettingsRoute
+  '/_authed/task-requests': typeof AuthedTaskRequestsRoute
   '/_authed/team': typeof AuthedTeamRoute
   '/_authed/users': typeof AuthedUsersRoute
   '/auth/google/callback': typeof AuthGoogleCallbackRoute
@@ -244,6 +253,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/rest-days'
     | '/settings'
+    | '/task-requests'
     | '/team'
     | '/users'
     | '/auth/google/callback'
@@ -268,6 +278,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/rest-days'
     | '/settings'
+    | '/task-requests'
     | '/team'
     | '/users'
     | '/auth/google/callback'
@@ -293,6 +304,7 @@ export interface FileRouteTypes {
     | '/_authed/reports'
     | '/_authed/rest-days'
     | '/_authed/settings'
+    | '/_authed/task-requests'
     | '/_authed/team'
     | '/_authed/users'
     | '/auth/google/callback'
@@ -448,6 +460,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedSettingsRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/task-requests': {
+      id: '/_authed/task-requests'
+      path: '/task-requests'
+      fullPath: '/task-requests'
+      preLoaderRoute: typeof AuthedTaskRequestsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/team': {
       id: '/_authed/team'
       path: '/team'
@@ -489,6 +508,7 @@ interface AuthedRouteChildren {
   AuthedReportsRoute: typeof AuthedReportsRoute
   AuthedRestDaysRoute: typeof AuthedRestDaysRoute
   AuthedSettingsRoute: typeof AuthedSettingsRoute
+  AuthedTaskRequestsRoute: typeof AuthedTaskRequestsRoute
   AuthedTeamRoute: typeof AuthedTeamRoute
   AuthedUsersRoute: typeof AuthedUsersRoute
 }
@@ -510,6 +530,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedReportsRoute: AuthedReportsRoute,
   AuthedRestDaysRoute: AuthedRestDaysRoute,
   AuthedSettingsRoute: AuthedSettingsRoute,
+  AuthedTaskRequestsRoute: AuthedTaskRequestsRoute,
   AuthedTeamRoute: AuthedTeamRoute,
   AuthedUsersRoute: AuthedUsersRoute,
 }
@@ -527,3 +548,12 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { createStart } from '@tanstack/react-start'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+  }
+}

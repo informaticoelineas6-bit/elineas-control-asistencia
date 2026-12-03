@@ -10,6 +10,7 @@ import {
 	FileBarChart,
 	FileWarning,
 	LayoutDashboard,
+	MessageCircleQuestionMark,
 	Satellite,
 	ScrollText,
 	Settings,
@@ -192,6 +193,17 @@ export const NAV_SECTIONS = [
 				label: "Configuración",
 				icon: Settings,
 				roles: MANAGER_AND_UP,
+			},
+			/*
+			 * Pedir una tarea al equipo de Elineas. Sólo `superadmin`: el IS exige que
+			 * quien crea y ve solicitudes administre este sistema. Mismo icono que
+			 * «Solicitudes» en elineas-auth y elineas-transferencia.
+			 */
+			{
+				to: "/task-requests",
+				label: "Crear solicitud",
+				icon: MessageCircleQuestionMark,
+				roles: SUPERADMIN,
 			},
 			{
 				to: "/logs",

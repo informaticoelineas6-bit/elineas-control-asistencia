@@ -21,6 +21,7 @@ import { payroll } from "#/routes/payroll.ts";
 import { attendanceFacts, reports } from "#/routes/reports.ts";
 import { departmentRest, restGroupsRouter } from "#/routes/rest.ts";
 import { schedules } from "#/routes/schedules.ts";
+import { taskRequests } from "#/routes/task-requests.ts";
 import { users } from "#/routes/users.ts";
 import { vacations } from "#/routes/vacations.ts";
 
@@ -91,6 +92,7 @@ export function createApp() {
 	app.route("/api/notifications", notifications);
 	app.route("/api/payroll", payroll);
 	app.route("/api/rest-groups", restGroupsRouter);
+	app.route("/api/task-requests", taskRequests);
 	app.route("/api/config", configRoutes);
 	app.route("/api/users", users);
 	app.route("/api/vacations", vacations);

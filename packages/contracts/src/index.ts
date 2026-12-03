@@ -15,5 +15,6 @@ export * from "./payroll.ts";
 export * from "./reports.ts";
 export * from "./rest.ts";
 export * from "./schedules.ts";
+export * from "./task-requests.ts";
 export * from "./users.ts";
 export * from "./vacations.ts";
