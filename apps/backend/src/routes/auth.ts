@@ -163,10 +163,7 @@ auth.post("/google/start", async (c) => {
 
 	return c.json({
 		url: googleStartUrl({
-			redirectTo: new URL(
-				GOOGLE_CALLBACK_PATH,
-				config.frontendUrl,
-			).toString(),
+			redirectTo: new URL(GOOGLE_CALLBACK_PATH, config.frontendUrl).toString(),
 			codeChallenge: challenge,
 			state,
 		}),

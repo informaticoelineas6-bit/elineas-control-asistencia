@@ -2,6 +2,10 @@ import type { PayrollSalary } from "@elineas/validations";
 import { useQuery } from "@tanstack/react-query";
 import { Pencil, Search } from "lucide-react";
 import { useState } from "react";
+import {
+	TablePagination,
+	usePagination,
+} from "#/components/table-pagination.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
@@ -59,6 +63,10 @@ export function SalariesTab() {
 	const departments = useQuery(
 		departmentsQueryOptions({ includePaused: true }),
 	);
+
+	const pagination = usePagination(salaries.data ?? [], {
+		resetKey: `${search}|${departmentId}|${includeInactive}`,
+	});
 
 	const missing = (salaries.data ?? []).filter(
 		(row) => row.monthlySalary === null,
@@ -149,7 +157,7 @@ export function SalariesTab() {
 								</TableRow>
 							</TableHeader>
 							<TableBody>
-								{salaries.data?.map((row) => (
+								{pagination.rows.map((row) => (
 									<TableRow key={row.profileId}>
 										<TableCell className="max-w-xs pl-4 whitespace-normal">
 											<p className="font-medium">{row.fullName}</p>
@@ -199,6 +207,7 @@ export function SalariesTab() {
 							</TableBody>
 						</Table>
 					</div>
+					<TablePagination pagination={pagination} noun="personas" />
 				</>
 			)}
 

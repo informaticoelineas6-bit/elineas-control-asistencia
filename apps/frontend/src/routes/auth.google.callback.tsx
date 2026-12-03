@@ -39,6 +39,8 @@ function GoogleCallbackPage() {
 	const queryClient = useQueryClient();
 	const shell = useShell(null);
 
+	// Una sola vez por visita: el código es de un solo uso.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: efecto de una sola ejecución
 	useEffect(() => {
 		let cancelled = false;
 		completeGoogleLogin(search)
@@ -71,8 +73,6 @@ function GoogleCallbackPage() {
 		return () => {
 			cancelled = true;
 		};
-		// Una sola vez por visita: el código es de un solo uso.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
 
 	return (
