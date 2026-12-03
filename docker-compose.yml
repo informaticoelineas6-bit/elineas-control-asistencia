@@ -103,6 +103,7 @@ services:
       # Ídem: solo código fuente, sin bind mount de la raíz (ver comentario
       # en el servicio `backend`).
       - ./apps/frontend/src:/app/apps/frontend/src
+      - ./apps/frontend/public:/app/apps/frontend/public
       - ./packages/validations/src:/app/packages/validations/src
       - ./packages/contracts/src:/app/packages/contracts/src
     depends_on:
