@@ -12,6 +12,10 @@ import {
 	X,
 } from "lucide-react";
 import { useState } from "react";
+import {
+	TablePagination,
+	usePagination,
+} from "#/components/table-pagination.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -26,13 +30,22 @@ import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
 import { Textarea } from "#/components/ui/textarea.tsx";
-import { formatShortDate, toISODate } from "#/lib/dates.ts";
+import { formatShortDate, formatWeekdayDate, toISODate } from "#/lib/dates.ts";
 import {
 	absenceReviewsQueryOptions,
 	pendingAbsencesQueryOptions,
 	useReviewAbsence,
 } from "#/modules/absences/api.ts";
 import { InlineError } from "#/modules/errors/inline-error.tsx";
+
+function initials(fullName: string): string {
+	return fullName
+		.split(/\s+/)
+		.filter(Boolean)
+		.slice(0, 2)
+		.map((word) => word[0]?.toUpperCase())
+		.join("");
+}
 
 /**
  * Bandeja de ausencias por clasificar (spec 13 §5 y §7), en `/team`.
@@ -67,6 +80,11 @@ export function AbsenceReviewPanel() {
 
 	const pending = useQuery(pendingAbsencesQueryOptions(range));
 	const [reviewing, setReviewing] = useState<PendingAbsence | null>(null);
+	const pagination = usePagination(pending.data ?? [], {
+		// 12 cuadra con la rejilla de 1, 2 y 3 columnas: nunca queda una fila a medias.
+		pageSize: 12,
+		resetKey: `${range.from}|${range.to}`,
+	});
 
 	return (
 		<section className="space-y-4">
@@ -123,26 +141,40 @@ export function AbsenceReviewPanel() {
 					No hay ausencias sin clasificar en ese rango.
 				</div>
 			) : (
-				<ul className="space-y-3">
-					{pending.data?.map((item) => (
+				<ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+					{pagination.rows.map((item) => (
 						<li
 							key={`${item.userId}|${item.date}`}
-							className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"
+							className="flex flex-col gap-4 rounded-xl border p-4"
 						>
-							<div className="min-w-0">
-								<p className="font-medium">{item.userFullName}</p>
-								<p className="text-sm text-muted-foreground">
-									{formatShortDate(item.date)}
-									{item.departmentName && ` · ${item.departmentName}`}
-								</p>
-							</div>
-							<div className="flex items-center gap-2">
+							<div className="flex items-start gap-3">
+								<span
+									aria-hidden
+									className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium text-muted-foreground"
+								>
+									{initials(item.userFullName)}
+								</span>
+								<div className="min-w-0 flex-1">
+									<p className="truncate font-medium">{item.userFullName}</p>
+									<p className="truncate text-sm text-muted-foreground">
+										{item.departmentName ?? "Sin departamento"}
+									</p>
+								</div>
 								{/*
 								 * RN-13.10: mientras nadie decida, el día ya cuenta como ANJ en
 								 * la presentación — pero sin descuento. Enseñarlo evita la
 								 * lectura de que "sin revisar" es neutro.
 								 */}
-								<Badge variant="warning">ANJ sin revisar</Badge>
+								<Badge variant="warning" className="shrink-0">
+									ANJ sin revisar
+								</Badge>
+							</div>
+
+							<div className="mt-auto flex items-center justify-between gap-3">
+								<p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+									<CalendarX className="size-4" />
+									{formatWeekdayDate(item.date)}
+								</p>
 								<Button
 									type="button"
 									size="sm"
@@ -154,6 +186,10 @@ export function AbsenceReviewPanel() {
 						</li>
 					))}
 				</ul>
+			)}
+
+			{!pending.isPending && (
+				<TablePagination pagination={pagination} noun="ausencias" />
 			)}
 
 			{reviewing && (
