@@ -3,6 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { endOfMonth, startOfMonth } from "date-fns";
 import { CalendarClock, Clock, LogIn, LogOut } from "lucide-react";
 import { useState } from "react";
+import {
+	TablePagination,
+	usePagination,
+} from "#/components/table-pagination.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import {
 	Calendar,
@@ -92,6 +96,9 @@ export function AttendanceHistory() {
 	const withActivity = (history.data ?? []).filter(
 		(day) => day.marks.length > 0 || day.status !== "AUSENTE" || !day.pending,
 	);
+	const pagination = usePagination(withActivity, {
+		resetKey: month.getTime(),
+	});
 
 	return (
 		<div className="space-y-6">
@@ -154,7 +161,7 @@ export function AttendanceHistory() {
 										</TableRow>
 									</TableHeader>
 									<TableBody>
-										{withActivity.map((day: AttendanceDay) => (
+										{pagination.rows.map((day: AttendanceDay) => (
 											<TableRow key={day.date}>
 												<TableCell className="pl-4 whitespace-normal">
 													<span className="text-sm">
@@ -231,6 +238,7 @@ export function AttendanceHistory() {
 										))}
 									</TableBody>
 								</Table>
+								<TablePagination pagination={pagination} noun="días" />
 							</div>
 						)}
 					</div>

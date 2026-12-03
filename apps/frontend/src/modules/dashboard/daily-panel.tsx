@@ -5,6 +5,10 @@ import type {
 import { useQuery } from "@tanstack/react-query";
 import { DoorOpen, LogIn, LogOut, Search } from "lucide-react";
 import { useMemo, useState } from "react";
+import {
+	TablePagination,
+	usePagination,
+} from "#/components/table-pagination.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
@@ -129,6 +133,10 @@ export function DailyPanel() {
 		);
 	}, [roster.data, debouncedSearch]);
 
+	const pagination = usePagination(rows, {
+		resetKey: `${date}|${departmentId}|${debouncedSearch}`,
+	});
+
 	return (
 		<div className="space-y-4">
 			<div className="flex flex-wrap items-end gap-3">
@@ -201,11 +209,12 @@ export function DailyPanel() {
 							</TableRow>
 						</TableHeader>
 						<TableBody>
-							{rows.map((row) => (
+							{pagination.rows.map((row) => (
 								<RosterRow key={`${row.userId}|${row.date}`} row={row} />
 							))}
 						</TableBody>
 					</Table>
+					<TablePagination pagination={pagination} noun="personas" />
 				</div>
 			)}
 		</div>

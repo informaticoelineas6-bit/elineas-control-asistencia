@@ -6,6 +6,10 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Download, Loader2, Plus, Undo2 } from "lucide-react";
 import { useState } from "react";
+import {
+	TablePagination,
+	usePagination,
+} from "#/components/table-pagination.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
@@ -78,6 +82,9 @@ export function AdjustmentsTab() {
 	};
 
 	const adjustments = useQuery(adjustmentsQueryOptions(filters));
+	const pagination = usePagination(adjustments.data ?? [], {
+		resetKey: `${period}|${departmentId}|${status}|${category}`,
+	});
 	const summary = useQuery(
 		payrollSummaryQueryOptions({
 			period,
@@ -220,7 +227,7 @@ export function AdjustmentsTab() {
 							</TableRow>
 						</TableHeader>
 						<TableBody>
-							{adjustments.data?.map((row) => (
+							{pagination.rows.map((row) => (
 								<TableRow
 									key={row.id}
 									className={row.status === "reverted" ? "opacity-60" : ""}
@@ -290,6 +297,7 @@ export function AdjustmentsTab() {
 							))}
 						</TableBody>
 					</Table>
+					<TablePagination pagination={pagination} noun="ajustes" />
 				</div>
 			)}
 
