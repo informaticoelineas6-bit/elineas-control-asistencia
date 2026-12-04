@@ -46,6 +46,18 @@ export const config = {
 	rolesStaleGraceMs: Number(process.env.ROLES_STALE_GRACE_MS ?? 60 * 60 * 1000),
 	isProduction: process.env.NODE_ENV === "production",
 	/**
+	 * Web Push (PWA). Claves VAPID: `bunx web-push generate-vapid-keys`. Sin ellas
+	 * el push queda desactivado —`GET /api/push/public-key` devuelve `null` y el
+	 * cliente no ofrece el aviso— y todo lo demás funciona igual. La clave pública
+	 * se queda aquí y no en el frontend para no fijarla en el bundle: rotarla no
+	 * exige reconstruir la imagen del cliente.
+	 */
+	vapid: {
+		publicKey: process.env.VAPID_PUBLIC_KEY || null,
+		privateKey: process.env.VAPID_PRIVATE_KEY || null,
+		subject: process.env.VAPID_SUBJECT ?? "mailto:soporte@elineas.com",
+	},
+	/**
 	 * Dónde viven los artefactos de la reportería (spec 16 RN-16.5).
 	 *
 	 * "Almacenamiento privado" significa exactamente eso: un directorio que el

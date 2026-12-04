@@ -12,11 +12,13 @@ import {
 	markRejectionReasonSchema,
 	markSourceSchema,
 	markTypeSchema,
+	resolveMarkInstant,
 	roleCanMark,
 	type WorkLocation,
 } from "@elineas/validations";
 import { eachDayOfInterval, format, parseISO, subDays } from "date-fns";
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { HTTPException } from "hono/http-exception";
 import { db } from "#/db";
 import { attendanceMarks, departments, workLocations } from "#/db/schema";
 import {
@@ -281,7 +283,14 @@ export async function createMark(
 	input: CreateAttendanceMarkInput,
 	source: MarkSource = "manual",
 ): Promise<AttendanceMarkResult> {
-	const at = new Date();
+	// RN-09.11: el instante es el del servidor, salvo una marca diferida (PWA) cuya
+	// hora del dispositivo pasa los límites de `resolveMarkInstant`.
+	const instant = resolveMarkInstant(new Date(), input.clientMarkedAt);
+	if (!instant.ok) {
+		throw new HTTPException(422, { message: instant.message });
+	}
+	const at = instant.at;
+	if (instant.offline) source = "offline";
 	const context = await loadContext(profile, at);
 
 	const decision = validateAttendanceMark({

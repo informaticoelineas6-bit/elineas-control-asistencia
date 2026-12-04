@@ -59,7 +59,38 @@ export function subscribeLiveUpdates(userId: string, wake: Wake): () => void {
 export const liveSubscriberCount = (userId: string): number =>
 	subscribers.get(userId)?.size ?? 0;
 
-const pending = new AsyncLocalStorage<Set<string>>();
+/**
+ * Lo que se acumula durante una petición: a quién avisar y qué tareas lanzar
+ * cuando el hecho ya esté confirmado (p. ej. el Web Push, que por el mismo
+ * motivo que el aviso en vivo no puede salir antes del `COMMIT`).
+ */
+type Pending = { users: Set<string>; after: Array<() => void> };
+
+const pending = new AsyncLocalStorage<Pending>();
+
+/**
+ * Encola una tarea para **después** de que la petición termine bien. Fuera de un
+ * ámbito se ejecuta en el acto, con el mismo razonamiento que `queueLiveUpdate`.
+ * Un fallo de la tarea nunca se propaga: es entrega best-effort.
+ */
+export function queueAfterCommit(task: () => void): void {
+	const store = pending.getStore();
+	if (!store) {
+		runAfter([task]);
+		return;
+	}
+	store.after.push(task);
+}
+
+function runAfter(tasks: Iterable<() => void>): void {
+	for (const task of tasks) {
+		try {
+			task();
+		} catch (error) {
+			console.error("[live] una tarea posterior al commit falló:", error);
+		}
+	}
+}
 
 /**
  * Encola un aviso para estas personas. La llama `notify()`, y nadie más
@@ -72,7 +103,7 @@ export function queueLiveUpdate(userIds: readonly string[]): void {
 		publish(userIds);
 		return;
 	}
-	for (const userId of userIds) store.add(userId);
+	for (const userId of userIds) store.users.add(userId);
 }
 
 function publish(userIds: Iterable<string>): void {
@@ -91,15 +122,17 @@ function publish(userIds: Iterable<string>): void {
 
 /** Abre el ámbito y publica al terminar. Sólo si terminó bien. */
 export const liveUpdates: MiddlewareHandler = async (_c, next) => {
-	const store = new Set<string>();
+	const store: Pending = { users: new Set(), after: [] };
 	await pending.run(store, next);
-	publish(store);
+	publish(store.users);
+	runAfter(store.after);
 };
 
 /** El mismo ámbito alrededor de una tarea que no nace de una petición. */
 export async function withLiveScope<T>(task: () => Promise<T>): Promise<T> {
-	const store = new Set<string>();
+	const store: Pending = { users: new Set(), after: [] };
 	const result = await pending.run(store, task);
-	publish(store);
+	publish(store.users);
+	runAfter(store.after);
 	return result;
 }

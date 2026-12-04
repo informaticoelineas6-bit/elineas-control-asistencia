@@ -315,6 +315,37 @@ export const notifications = asistencia.table(
 );
 
 /**
+ * Suscripciones de Web Push (PWA): una por navegador/dispositivo instalado, no
+ * por persona — alguien con móvil y portátil tiene dos. El `endpoint` es único
+ * porque identifica al navegador ante su servicio de push; si otra persona inicia
+ * sesión en el mismo navegador, la suscripción cambia de dueña (upsert) en vez de
+ * duplicarse, y el aviso nunca llega a quien ya no usa ese dispositivo.
+ *
+ * Una suscripción que el servicio de push da por muerta (404/410) se borra al
+ * intentar enviar.
+ */
+export const pushSubscriptions = asistencia.table(
+	"push_subscriptions",
+	{
+		id: uuid().primaryKey().defaultRandom(),
+		userId: uuid("user_id")
+			.notNull()
+			.references(() => profiles.id, { onDelete: "cascade" }),
+		endpoint: text().notNull(),
+		p256dh: text().notNull(),
+		auth: text().notNull(),
+		userAgent: text("user_agent"),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(table) => [
+		uniqueIndex("push_subscriptions_endpoint_idx").on(table.endpoint),
+		index("push_subscriptions_user_idx").on(table.userId),
+	],
+);
+
+/**
  * Spec 02 §6a. Compensación, separada de `profiles`.
  *
  * Es la respuesta al hallazgo H-3: el sueldo estaba en `profiles` y sólo lo

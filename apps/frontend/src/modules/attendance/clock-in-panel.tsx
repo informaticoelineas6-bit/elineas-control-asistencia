@@ -9,6 +9,7 @@ import {
 	CircleAlert,
 	CircleCheck,
 	Clock,
+	CloudOff,
 	Crosshair,
 	Loader2,
 	LogIn,
@@ -29,6 +30,8 @@ import { InlineError } from "#/modules/errors/inline-error.tsx";
 import { PermissionHelp } from "#/modules/geolocation/permission-help.tsx";
 import { usePosition } from "#/modules/geolocation/use-position.ts";
 import { myWorkLocationQueryOptions } from "#/modules/locations/api.ts";
+import { enqueueMark, requestFlush } from "#/modules/pwa/offline-queue.ts";
+import { useOfflineQueue } from "#/modules/pwa/use-offline-queue.ts";
 
 /**
  * Pantalla de marcaje (spec 09 §5).
@@ -101,6 +104,7 @@ export function ClockInPanel() {
 	);
 	const position = usePosition();
 	const create = useCreateMark();
+	const { pending } = useOfflineQueue();
 
 	const [result, setResult] = useState<{
 		accepted: boolean;
@@ -114,8 +118,49 @@ export function ClockInPanel() {
 	const preview =
 		location && reading ? evaluateGeofence(location, reading) : null;
 
-	const markType: MarkType | null = status.data?.nextMarkType ?? null;
+	// Con marcas sin enviar, lo que toca es lo siguiente a la última de ellas: el
+	// estado del servidor aún no las conoce.
+	const lastPending = pending.at(-1);
+	const markType: MarkType | null = lastPending
+		? lastPending.markType === "IN"
+			? "OUT"
+			: "IN"
+		: (status.data?.nextMarkType ?? null);
 	const busy = create.isPending;
+
+	/**
+	 * Marcaje sin conexión (PWA): se guarda con la hora del dispositivo y se envía
+	 * al recuperar la señal. El servidor la valida **entonces, con la hora de
+	 * cuando se pulsó** (ventana, geocerca, secuencia), y puede rechazarla: por eso
+	 * el mensaje no promete que quedó registrada, sólo que quedó guardada.
+	 */
+	const saveOffline = async (input: {
+		markType: MarkType;
+		latitude: number;
+		longitude: number;
+		accuracy: number;
+		workLocationId: string | null;
+	}) => {
+		const userId = session.data?.user.identityUserId;
+		if (!userId) return;
+		const clientMarkedAt = new Date().toISOString();
+		await enqueueMark({
+			...input,
+			clientId: crypto.randomUUID(),
+			userId,
+			clientMarkedAt,
+		});
+		void requestFlush().catch(() => undefined);
+		setResult({
+			accepted: true,
+			message: `Sin conexión: tu ${input.markType === "IN" ? "entrada" : "salida"} de las ${new Date(
+				clientMarkedAt,
+			).toLocaleTimeString("es-CU", {
+				hour: "2-digit",
+				minute: "2-digit",
+			})} quedó guardada y se enviará sola al recuperar la señal. Se validará entonces.`,
+		});
+	};
 
 	const onMark = async () => {
 		if (!markType) return;
@@ -126,15 +171,28 @@ export function ClockInPanel() {
 		const fresh = await position.read();
 		if (!fresh) return;
 
-		const outcome = await create.mutateAsync({
+		const input = {
 			markType,
 			latitude: fresh.latitude,
 			longitude: fresh.longitude,
 			accuracy: fresh.accuracy,
 			workLocationId: location?.id ?? null,
-		});
+		};
 
-		setResult({ accepted: outcome.accepted, message: outcome.message });
+		if (!navigator.onLine) {
+			await saveOffline(input);
+			return;
+		}
+
+		try {
+			const outcome = await create.mutateAsync(input);
+			setResult({ accepted: outcome.accepted, message: outcome.message });
+		} catch (error) {
+			// Un fallo de red (no una respuesta del servidor) es justo el caso de la
+			// cola: la señal se fue entre que se miró y se pulsó. Cualquier otro error
+			// ya queda en `create.error` y se pinta abajo.
+			if (error instanceof TypeError) await saveOffline(input);
+		}
 	};
 
 	if (status.isPending || mine.isPending) {
@@ -305,17 +363,44 @@ export function ClockInPanel() {
 					Marcas de esta jornada
 				</h2>
 
+				{pending.length > 0 && (
+					<ul className="space-y-2">
+						{pending.map((mark) => (
+							<li
+								key={mark.clientId}
+								className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm"
+							>
+								<span className="flex items-center gap-2">
+									<CloudOff className="size-4 text-amber-600" />
+									<span className="font-medium tabular-nums">
+										{new Date(mark.clientMarkedAt).toLocaleTimeString("es-CU", {
+											hour: "2-digit",
+											minute: "2-digit",
+										})}
+									</span>
+									<span className="text-muted-foreground">
+										{mark.markType === "IN" ? "Entrada" : "Salida"}
+									</span>
+								</span>
+								<span className="text-xs text-muted-foreground">
+									Pendiente de enviar
+								</span>
+							</li>
+						))}
+					</ul>
+				)}
+
 				{status.data && status.data.marks.length > 0 ? (
 					<ul className="space-y-2">
 						{status.data.marks.map((mark) => (
 							<MarkRow key={mark.id} mark={mark} />
 						))}
 					</ul>
-				) : (
+				) : pending.length === 0 ? (
 					<p className="rounded-md border border-dashed border-border/70 bg-muted/30 p-3 text-sm text-placeholder">
 						Todavía no has marcado nada en esta jornada.
 					</p>
-				)}
+				) : null}
 			</section>
 		</div>
 	);

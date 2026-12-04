@@ -14,6 +14,7 @@ import { sessionQueryOptions } from "#/modules/auth/session.ts";
 import { UserMenu } from "#/modules/auth/user-menu.tsx";
 import { NotificationsLive } from "#/modules/notifications/live.tsx";
 import { NotificationsBell } from "#/modules/notifications/notifications-bell.tsx";
+import { PwaRuntime } from "#/modules/pwa/pwa-runtime.tsx";
 import { AdminBottomBar } from "#/modules/shells/admin-bottom-bar.tsx";
 import { EmployeeShell } from "#/modules/shells/employee-shell.tsx";
 import { useShell } from "#/modules/shells/use-shell.ts";
@@ -60,6 +61,7 @@ function AuthedLayout() {
 	if (shell === "employee") {
 		return (
 			<EmployeeShell session={session.data}>
+				<PwaRuntime />
 				<MaintenanceBanner />
 
 				{/*
@@ -94,6 +96,7 @@ function AuthedLayout() {
 				 * conectados: es un criterio de aceptación de esa spec y llega por la
 				 * configuración pública, no por un canal aparte.
 				 */}
+				<PwaRuntime />
 				<MaintenanceBanner />
 
 				<div className="mx-auto w-full min-w-0 flex-1 p-6">

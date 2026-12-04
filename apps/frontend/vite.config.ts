@@ -19,6 +19,20 @@ const config = defineConfig({
 			// `/api/*` en el origen del frontend y este servidor lo reenvía por
 			// la red interna de compose. Se fija en build-time.
 			routeRules: {
+				// PWA: el service worker y el manifest nunca deben quedar cacheados por
+				// el navegador o un proxy, o una versión nueva tardaría días en llegar.
+				"/sw.js": {
+					headers: {
+						"cache-control": "no-cache, no-store, must-revalidate",
+						"service-worker-allowed": "/",
+					},
+				},
+				"/manifest.webmanifest": {
+					headers: {
+						"content-type": "application/manifest+json",
+						"cache-control": "no-cache",
+					},
+				},
 				// `redirect: "manual"`: el proxy usa `fetch`, que por defecto SIGUE
 				// las redirecciones. Sin esto, `/api/auth/google/start` (302 hacia
 				// el IS/Google) se resolvía en el servidor y el navegador acababa

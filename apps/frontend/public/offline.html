@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#003399">
+<title>Sin conexión · Control de Asistencia</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; min-height: 100svh; display: grid; place-items: center; padding: 24px;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: Canvas; color: CanvasText; }
+  main { max-width: 26rem; text-align: center; }
+  img { width: 72px; height: 72px; border-radius: 16px; }
+  h1 { font-size: 1.35rem; margin: 1rem 0 .5rem; }
+  p { color: GrayText; line-height: 1.5; margin: .5rem 0; }
+  button { margin-top: 1rem; padding: .75rem 1.25rem; font: inherit; font-weight: 600; border: 0;
+    border-radius: .6rem; background: #003399; color: #fff; }
+</style>
+</head>
+<body>
+<main>
+  <img src="/icons/icon-192.png" alt="">
+  <h1>Sin conexión</h1>
+  <p>No se pudo cargar esta pantalla porque no hay internet y todavía no la habías abierto en este dispositivo.</p>
+  <p>Si ya habías abierto <strong>Marcar</strong>, vuelve a ella: podrás marcar sin conexión y se enviará sola al recuperar la señal.</p>
+  <button type="button" onclick="location.reload()">Reintentar</button>
+</main>
+</body>
+</html>

@@ -101,6 +101,12 @@ export const markSourceSchema = z.enum([
 	"auto_schedule",
 	"auto_geofence",
 	"import",
+	/**
+	 * Marcada sin conexión y enviada al recuperarla (PWA). `marked_at` es la hora
+	 * del dispositivo, acotada por `resolveMarkInstant`; `created_at` sigue siendo
+	 * la del servidor, así que la diferencia entre ambas es auditable.
+	 */
+	"offline",
 ]);
 
 export const attendanceMarkSchema = z.object({
@@ -165,6 +171,13 @@ export const createAttendanceMarkInputSchema = z.object({
 		.min(0, "La precisión no puede ser negativa")
 		.max(100_000, "Esa precisión no es una lectura real"),
 	workLocationId: z.uuid("El identificador de sede no es válido.").nullable(),
+	/**
+	 * **Sólo** para una marca hecha sin conexión y enviada después (PWA). Es la
+	 * hora del dispositivo al pulsar. El servidor la acepta únicamente dentro de
+	 * `OFFLINE_MARK_MAX_AGE_MS` y nunca en el futuro (ver `resolveMarkInstant`); sin
+	 * este campo, RN-09.11 se mantiene tal cual: el instante es el del servidor.
+	 */
+	clientMarkedAt: z.iso.datetime().optional(),
 });
 
 /**
@@ -304,3 +317,67 @@ export type AttendanceStatus = z.infer<typeof attendanceStatusSchema>;
 export type AttendanceDayStatus = z.infer<typeof attendanceDayStatusSchema>;
 export type AttendanceDay = z.infer<typeof attendanceDaySchema>;
 export type AttendanceRangeQuery = z.infer<typeof attendanceRangeQuerySchema>;
+
+// ── Marcaje diferido (sin conexión) ──────────────────────────────────────────
+
+/** Cuánto puede tardar una marca sin conexión en llegar. Pasado esto, es una incidencia. */
+export const OFFLINE_MARK_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+
+/** Tolerancia al reloj del dispositivo adelantado respecto al del servidor. */
+export const OFFLINE_MARK_CLOCK_SKEW_MS = 2 * 60 * 1000;
+
+export type ResolvedMarkInstant =
+	| { ok: true; at: Date; offline: boolean }
+	| { ok: false; message: string };
+
+/**
+ * RN-09.11 con el marcaje diferido: **qué instante se valida y se guarda**.
+ *
+ * - Sin `clientMarkedAt`: el del servidor, como siempre.
+ * - Con él: el del dispositivo, **con tres límites** que son lo que impide que
+ *   sea una puerta a la manipulación del reloj:
+ *   1. Nunca posterior a la recepción: un reloj adelantado no permite "marcar en
+ *      el futuro". Hasta `OFFLINE_MARK_CLOCK_SKEW_MS` de adelanto se recorta a la
+ *      hora de recepción; más allá se rechaza (reloj claramente mal).
+ *   2. No más viejo que `OFFLINE_MARK_MAX_AGE_MS`: una marca de hace tres días
+ *      no se acepta, se justifica con una incidencia (spec 12).
+ *   3. La hora del servidor se conserva en `created_at`, y `source = offline`
+ *      deja la marca identificada: quien audite ve cuánto tardó en llegar.
+ *
+ * Es una función pura para poder probar los bordes sin base de datos.
+ */
+export function resolveMarkInstant(
+	received: Date,
+	clientMarkedAt: string | undefined,
+): ResolvedMarkInstant {
+	if (!clientMarkedAt) return { ok: true, at: received, offline: false };
+
+	const client = new Date(clientMarkedAt);
+	if (Number.isNaN(client.getTime())) {
+		return { ok: false, message: "La hora de la marca no es válida." };
+	}
+
+	const ahead = client.getTime() - received.getTime();
+	if (ahead > OFFLINE_MARK_CLOCK_SKEW_MS) {
+		return {
+			ok: false,
+			message:
+				"La hora de tu dispositivo está adelantada. Corrígela y vuelve a marcar.",
+		};
+	}
+
+	const age = received.getTime() - client.getTime();
+	if (age > OFFLINE_MARK_MAX_AGE_MS) {
+		return {
+			ok: false,
+			message:
+				"Esta marca se hizo sin conexión hace más de 12 horas y ya no se puede registrar. Solicita una incidencia para justificarla.",
+		};
+	}
+
+	return {
+		ok: true,
+		at: ahead > 0 ? received : client,
+		offline: true,
+	};
+}

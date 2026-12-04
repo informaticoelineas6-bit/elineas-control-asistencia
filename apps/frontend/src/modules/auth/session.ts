@@ -8,6 +8,8 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { apiError, apiFetch } from "#/lib/api-client";
 import { clearCachedWorkLocations } from "#/modules/locations/selection-cache.ts";
+import { disablePush, pushSupported } from "#/modules/pwa/push.ts";
+import { clearPersistedQueries } from "#/modules/pwa/pwa-runtime.tsx";
 
 export const sessionQueryKey = ["session"] as const;
 
@@ -109,6 +111,10 @@ export function useLogout() {
 
 	return useMutation({
 		mutationFn: async () => {
+			// El dispositivo deja de recibir los avisos de quien cierra sesión. Se hace
+			// **antes** del logout porque dar de baja la suscripción exige sesión.
+			// Un fallo aquí no puede impedir salir.
+			if (pushSupported()) await disablePush().catch(() => undefined);
 			// Se ignora el resultado a propósito: aunque el IS no responda, aquí
 			// la sesión se termina. El backend limpia sus cookies igualmente.
 			await apiFetch(authSpec.logout.path, { method: authSpec.logout.method });
@@ -117,6 +123,14 @@ export function useLogout() {
 			// RN-04.8: al salir no queda estado local por usuario. La sede vive en el
 			// perfil, pero su copia en disco (spec 08 RN-08.8) se borra aquí.
 			clearCachedWorkLocations();
+			// PWA: ni los datos persistidos para abrir sin red ni las páginas cacheadas
+			// sobreviven a la sesión. La cola de marcas pendientes **no** se borra: son
+			// marcas reales de esa persona que aún no llegaron, y sólo se envían con su
+			// sesión.
+			clearPersistedQueries();
+			void navigator.serviceWorker?.controller?.postMessage({
+				type: "CLEAR_CACHES",
+			});
 			queryClient.setQueryData(sessionQueryKey, null);
 			await queryClient.invalidateQueries();
 			await navigate({ to: "/login" });

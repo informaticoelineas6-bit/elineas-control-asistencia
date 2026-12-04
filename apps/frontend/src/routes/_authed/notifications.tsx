@@ -13,6 +13,8 @@ import {
 	useMarkAllNotificationsRead,
 } from "#/modules/notifications/api.ts";
 import { NotificationItem } from "#/modules/notifications/notifications-bell.tsx";
+import { PushToggle } from "#/modules/pwa/push-toggle.tsx";
+import { InstallAppButton } from "#/modules/pwa/pwa-runtime.tsx";
 
 export const Route = createFileRoute("/_authed/notifications")({
 	component: NotificationsPage,
@@ -52,6 +54,11 @@ function NotificationsPage() {
 					{count > 0 ? `Tienes ${count} sin leer.` : "No tienes nada sin leer."}{" "}
 					Al tocar una, se marca como leída y te lleva al recurso.
 				</p>
+			</div>
+
+			<div className="flex flex-wrap items-center gap-3">
+				<PushToggle />
+				<InstallAppButton />
 			</div>
 
 			<div className="flex flex-wrap items-center justify-between gap-3">

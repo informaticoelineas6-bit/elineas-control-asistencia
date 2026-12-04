@@ -121,7 +121,15 @@ join con `profiles` — evaluar denormalizar `department_id` para la reportería
   `duplicate: true`, no un error. Repetir la petición es seguro, que es lo que permite
   reintentar cuando falla la red.
 - **RN-09.11 — El instante lo pone el servidor.** El cliente no envía la hora. Evita
-  manipulación por reloj del dispositivo.
+  manipulación por reloj del dispositivo. **Única excepción — marcaje diferido (PWA):** una
+  marca hecha **sin conexión** puede llevar `clientMarkedAt` (la hora del dispositivo al
+  pulsar). El servidor la acepta sólo si (1) no es posterior a la hora de recepción —hasta 2
+  min de adelanto se recortan a la recepción, más se rechaza—, y (2) no tiene más de 12 h
+  (`OFFLINE_MARK_MAX_AGE_MS`); pasado eso responde 422 y la persona la justifica con una
+  incidencia. La marca se valida **como si se hubiera hecho a esa hora** (ventana, geocerca,
+  secuencia), se guarda con `source = offline`, y `created_at` conserva la hora de recepción
+  del servidor, de modo que cuánto tardó en llegar es auditable. Sin `clientMarkedAt`, la
+  regla es la de siempre. Ver `resolveMarkInstant` en `@elineas/validations`.
 - **RN-09.12 — Sin edición.** Un marcaje no se edita ni se borra desde la aplicación. Las
   correcciones pasan por [12-incidencias](./12-incidencias.md). El único borrado posible es
   administrativo y queda en bitácora.
@@ -295,12 +303,14 @@ interfaz lo muestra tal cual; no reescribe mensajes.
    distinguirlos hacia atrás si no está el campo"*, y así fue.
 4. ~~¿Se ofrece el modo `geofence_exit`?~~ **Se mantiene con advertencia visible** y sin
    seguimiento en segundo plano (decidido en la [08](./08-sedes-y-geocerca.md)).
-5. ~~¿Marcaje sin conexión con cola local?~~ **No ahora.** Una cola obliga a aceptar la hora
-   del teléfono, que es justo lo que RN-09.11 evita, o a inventar reglas de conciliación. Lo
-   que sí es seguro es **reintentar**: la idempotencia por (persona, tipo, minuto) hace que
-   repetir la petición no duplique. Una cola local exigiría un cliente con almacenamiento propio,
-   y ése **no está en el alcance** desde que se retiró la spec de la app móvil: la decisión queda
-   cerrada en "no", no aparcada en otra spec.
+5. ~~¿Marcaje sin conexión con cola local?~~ **Sí, acotado (PWA).** Se había cerrado en "no"
+   porque una cola obliga a aceptar la hora del teléfono, que es lo que RN-09.11 evita. Se
+   reabre por decisión de producto con las salvaguardas de RN-09.11: ventana de 12 h, nunca en
+   el futuro, `source = offline` y hora de recepción conservada. La cola vive en IndexedDB y la
+   vacía el service worker; **una marca sólo se envía con la sesión de su dueño** (en un
+   terminal compartido, la marca de una persona no se registra a nombre de otra). La
+   idempotencia por (persona, tipo, minuto) hace seguros los reintentos. Detalle en
+   [pwa.md](../docs/pwa.md).
 
 Lo que queda pendiente **por dependencia**, no por decisión:
 

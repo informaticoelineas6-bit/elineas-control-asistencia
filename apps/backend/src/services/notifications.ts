@@ -21,6 +21,7 @@ import { db } from "#/db";
 import { notifications } from "#/db/schema";
 import { cursorAt } from "#/lib/keyset.ts";
 import { queueLiveUpdate } from "#/lib/live.ts";
+import { queuePush } from "#/lib/push.ts";
 import type { Database } from "#/services/audit.ts";
 import { getConfig } from "#/services/config.ts";
 
@@ -97,6 +98,19 @@ export async function notify(
 	// transacción haya escrito de verdad, o el cliente preguntaría antes del
 	// `COMMIT` y no vería nada nuevo.
 	queueLiveUpdate(unique);
+
+	// Y el Web Push, con la misma disciplina: sale tras el commit. Sin claves VAPID
+	// es un no-op.
+	queuePush(
+		unique,
+		{
+			title: input.title,
+			body: input.body,
+			url: input.actionUrl ?? "/notifications",
+			tag: input.dedupeKey ?? undefined,
+		},
+		countUnread,
+	);
 }
 
 type NotificationRow = typeof notifications.$inferSelect;

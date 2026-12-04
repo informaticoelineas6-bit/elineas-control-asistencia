@@ -64,6 +64,7 @@ export function NotificationsLive() {
 			// El contador, al instante y sin pedir nada: es el dato que ya trae el
 			// evento.
 			queryClient.setQueryData(unreadCountQueryKey, unread);
+			setAppBadge(unread);
 			await queryClient.invalidateQueries({ queryKey: notificationsQueryKey });
 
 			const previous = lastUnread.current;
@@ -94,6 +95,25 @@ export function NotificationsLive() {
 			))}
 		</div>
 	);
+}
+
+/**
+ * Badging API: el número de no leídas en el ícono de la app instalada. Es
+ * decoración progresiva — donde no existe (o la app no está instalada) no hace
+ * nada, y un fallo no debe afectar al aviso en vivo.
+ */
+function setAppBadge(count: number): void {
+	const nav = navigator as Navigator & {
+		setAppBadge?: (count?: number) => Promise<void>;
+		clearAppBadge?: () => Promise<void>;
+	};
+	try {
+		void (count > 0 ? nav.setAppBadge?.(count) : nav.clearAppBadge?.())?.catch(
+			() => undefined,
+		);
+	} catch {
+		// sin Badging API
+	}
 }
 
 /** Cuánto se queda un aviso antes de irse solo. */

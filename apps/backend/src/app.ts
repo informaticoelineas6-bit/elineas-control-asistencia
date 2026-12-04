@@ -18,6 +18,7 @@ import { locations } from "#/routes/locations.ts";
 import { me } from "#/routes/me";
 import { notifications } from "#/routes/notifications.ts";
 import { payroll } from "#/routes/payroll.ts";
+import { push } from "#/routes/push.ts";
 import { attendanceFacts, reports } from "#/routes/reports.ts";
 import { departmentRest, restGroupsRouter } from "#/routes/rest.ts";
 import { schedules } from "#/routes/schedules.ts";
@@ -90,6 +91,7 @@ export function createApp() {
 	app.route("/api/audit", audit);
 	app.route("/api/directory", directory);
 	app.route("/api/notifications", notifications);
+	app.route("/api/push", push);
 	app.route("/api/payroll", payroll);
 	app.route("/api/rest-groups", restGroupsRouter);
 	app.route("/api/task-requests", taskRequests);

@@ -66,6 +66,8 @@ cp apps/backend/.env.production.example apps/backend/.env.production
 #   apps/backend/.env.production → AUTH_API_URL, SYSTEM_SLUG, FRONTEND_URL.
 #                                   Ese FRONTEND_URL debe estar además dado de
 #                                   alta en ALLOWED_ORIGIN del Identity Server.
+#                                   Opcional: VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY
+#                                   para los avisos push (ver packages/docs/pwa.md).
 
 docker compose -f docker-compose.prod.yml up -d --build
 ```
@@ -190,15 +192,18 @@ TLS lo termina Cloudflare: no hace falta Caddy/nginx. El túnel solo apunta al
    - Equivalente en `config.yml`:
      ```yaml
      ingress:
-       - hostname: asistencia.elineas.com
+       - hostname: controlasistencia.mercadoelineas.com
          service: http://localhost:3009
        - service: http_status:404
      ```
 2. Tipo `HTTP` hacia el origen, no `HTTPS` (el contenedor no tiene certificado).
-3. `FRONTEND_URL=https://asistencia.elineas.com` en `.env.production`, y ese
-   origen dado de alta en `ALLOWED_ORIGIN` del Identity Server.
-4. Comprueba: `curl -sI https://asistencia.elineas.com | head -1` y
-   `curl -s https://asistencia.elineas.com/api/health`.
+3. `FRONTEND_URL=https://controlasistencia.mercadoelineas.com` en `.env.production`, y ese
+   origen dado de alta en `ALLOWED_ORIGIN` **y en `GOOGLE_REDIRECT_ORIGINS`** del Identity
+   Server. Si falta en la segunda, el login con Google responde
+   `{"error":"redirect_to no es un origen permitido","code":"INVALID_REDIRECT"}`.
+   Tras cambiar el subdominio hay que reiniciar el backend (lee `FRONTEND_URL` al arrancar).
+4. Comprueba: `curl -sI https://controlasistencia.mercadoelineas.com | head -1` y
+   `curl -s https://controlasistencia.mercadoelineas.com/api/health`.
 5. No crees un hostname para el backend: no debe ser accesible desde fuera.
 
 El túnel envía la IP real del cliente en `CF-Connecting-IP`; el backend ve la

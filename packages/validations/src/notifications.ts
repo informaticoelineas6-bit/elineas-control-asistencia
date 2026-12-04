@@ -178,3 +178,34 @@ export type NotificationEvent = z.infer<typeof notificationEventSchema>;
 export type ListNotificationsQuery = z.infer<
 	typeof listNotificationsQuerySchema
 >;
+
+/**
+ * Web Push (PWA). Una suscripción es lo que el navegador entrega al llamar a
+ * `pushManager.subscribe`: un endpoint del servicio de push del navegador y las
+ * dos claves con las que se cifra la carga.
+ *
+ * El endpoint se limita a `https:` — es lo único que aceptan los servicios de
+ * push reales, y evita que se registre una URL arbitraria a la que el servidor
+ * acabaría haciendo peticiones (SSRF).
+ */
+export const pushSubscriptionInputSchema = z.object({
+	endpoint: z
+		.url("El endpoint no es una URL válida.")
+		.max(2048)
+		.refine((value) => value.startsWith("https://"), "Debe ser https."),
+	keys: z.object({
+		p256dh: z.string().min(1).max(256),
+		auth: z.string().min(1).max(256),
+	}),
+});
+
+export const pushUnsubscribeInputSchema = z.object({
+	endpoint: z.url().max(2048),
+});
+
+export const pushPublicKeySchema = z.object({
+	/** `null` si el servidor no tiene claves VAPID: el push no está disponible. */
+	publicKey: z.string().nullable(),
+});
+
+export type PushSubscriptionInput = z.infer<typeof pushSubscriptionInputSchema>;

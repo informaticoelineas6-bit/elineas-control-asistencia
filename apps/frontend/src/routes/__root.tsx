@@ -31,6 +31,15 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 			{
 				title: "Control de Asistencia · Elineas",
 			},
+			// PWA: color de la barra del navegador y modo "app" en iOS.
+			{ name: "theme-color", content: "#003399" },
+			{ name: "mobile-web-app-capable", content: "yes" },
+			{ name: "apple-mobile-web-app-capable", content: "yes" },
+			{ name: "apple-mobile-web-app-title", content: "Asistencia" },
+			{
+				name: "apple-mobile-web-app-status-bar-style",
+				content: "black-translucent",
+			},
 		],
 		links: [
 			{
@@ -38,6 +47,8 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 				type: "image/svg+xml",
 				href: "/favicon.svg",
 			},
+			{ rel: "manifest", href: "/manifest.webmanifest" },
+			{ rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
 			{
 				rel: "stylesheet",
 				href: appCss,
